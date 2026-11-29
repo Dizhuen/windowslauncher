@@ -334,11 +334,7 @@ class AppsAdapter(
         } else if (MainActivity.isSystemApp(app.packageName)) {
             (context as? MainActivity)?.launchSystemApp(app.packageName)
         } else {
-            val intent = context.packageManager.getLaunchIntentForPackage(app.packageName)
-            intent?.let {
-                it.flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                context.startActivity(it)
-                // Track as recently used app
+            if (AppLaunchHelper.launchApp(context, app.packageName)) {
                 onAppLaunched?.invoke(app)
             }
         }
