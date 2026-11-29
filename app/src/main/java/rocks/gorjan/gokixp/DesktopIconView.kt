@@ -104,10 +104,7 @@ open class DesktopIconView : LinearLayout, ThemeAware {
                         mainActivity?.launchSystemApp(icon.packageName)
                     } else {
                         // Launch regular app
-                        val launchIntent = context.packageManager.getLaunchIntentForPackage(icon.packageName)
-                        launchIntent?.let { intent ->
-                            context.startActivity(intent)
-                        }
+                        AppLaunchHelper.launchApp(context, icon.packageName, this)
                     }
                 } catch (e: Exception) {
                     Log.e("DesktopIconView", "Error launching app: ${icon.packageName}", e)
