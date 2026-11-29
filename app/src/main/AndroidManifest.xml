@@ -74,11 +74,12 @@
             android:windowSoftInputMode="adjustResize"
             android:launchMode="singleTask"
             android:excludeFromRecents="true"
-            android:clearTaskOnLaunch="false"
+            android:clearTaskOnLaunch="true"
             android:stateNotNeeded="true"
             android:alwaysRetainTaskState="true"
-            android:screenOrientation="fullUser"
-            android:configChanges="orientation|screenSize|screenLayout">
+            android:resumeWhilePausing="true"
+            android:screenOrientation="portrait"
+            android:configChanges="keyboard|keyboardHidden|mcc|mnc|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
