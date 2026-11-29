@@ -225,11 +225,7 @@ class CommandsAdapter(
                 mainActivity?.launchSystemApp(appInfo.packageName)
             } else {
                 // Launch regular Android app
-                val packageManager = context.packageManager
-                val launchIntent = packageManager.getLaunchIntentForPackage(appInfo.packageName)
-                if (launchIntent != null) {
-                    context.startActivity(launchIntent)
-                }
+                AppLaunchHelper.launchApp(context, appInfo.packageName)
             }
         } catch (e: Exception) {
             // Handle launch error
