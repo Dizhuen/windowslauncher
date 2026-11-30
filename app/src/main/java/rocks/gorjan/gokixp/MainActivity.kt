@@ -1146,6 +1146,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0)
+            overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
         }
         instance = this
 
@@ -13640,7 +13641,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
 
     override fun onResume() {
         super.onResume()
-        refreshWeatherIfNeeded()
+        window.decorView.post { if (!isDestroyed && !isFinishing) refreshWeatherIfNeeded() }
         desktopDestroyer?.resume()
 
         // Section 2.3, last row: with the folder closed, the Briefcase catches up when the
@@ -13783,7 +13784,6 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         super.onStart()
         if (shouldAnimateLauncherReturn) {
             shouldAnimateLauncherReturn = false
-            playLauncherReturnAnimation()
         }
         Log.d("MainActivity", "onStart called")
 
