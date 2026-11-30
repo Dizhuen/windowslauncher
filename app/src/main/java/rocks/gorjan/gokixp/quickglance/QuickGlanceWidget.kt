@@ -13,6 +13,7 @@ import android.widget.Toast
 import androidx.viewpager2.widget.ViewPager2
 import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.*
+import rocks.gorjan.gokixp.AppLaunchHelper
 import rocks.gorjan.gokixp.MainActivity
 import rocks.gorjan.gokixp.R
 import rocks.gorjan.gokixp.getSafeFloat
@@ -313,10 +314,7 @@ class QuickGlanceWidget @JvmOverloads constructor(
         try {
             when (tapAction) {
                 is TapAction.OpenApp -> {
-                    val intent = context.packageManager.getLaunchIntentForPackage(tapAction.packageName)
-                    if (intent != null) {
-                        intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                        context.startActivity(intent)
+                    if (AppLaunchHelper.launchApp(context, tapAction.packageName, this)) {
                         Log.d("QuickGlanceWidget", "Launched app: ${tapAction.packageName}")
                     } else {
                         Log.w("QuickGlanceWidget", "App not found: ${tapAction.packageName}, using fallback")
