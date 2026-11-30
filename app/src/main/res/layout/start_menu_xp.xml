@@ -43,7 +43,7 @@
                 android:id="@+id/profile_name"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="User"
+                android:text="Пользователь"
                 android:textColor="@color/white"
                 android:textSize="20sp"
                 android:textStyle="bold"
@@ -133,7 +133,7 @@
                         android:fontFamily="?attr/primaryFontFamily"
                         android:maxLines="1"
                         android:textFontWeight="1000"
-                        android:text="All Programs"
+                        android:text="Все программы"
                         android:textColor="@color/context_menu_text_selector"
                         android:textSize="13sp" />
 
@@ -182,7 +182,7 @@
                     android:ellipsize="end"
                     android:fontFamily="@font/tahoma"
                     android:maxLines="1"
-                    android:text="Welcome"
+                    android:text="Добро пожаловать"
                     android:textColor="@color/context_menu_text_selector"
                     android:textSize="13sp" />
 
@@ -216,7 +216,7 @@
                     android:ellipsize="end"
                     android:fontFamily="@font/tahoma"
                     android:maxLines="1"
-                    android:text="Windows Update"
+                    android:text="Обновление Windows"
                     android:textColor="@color/context_menu_text_selector"
                     android:textSize="13sp" />
 
@@ -260,7 +260,7 @@
                     android:ellipsize="end"
                     android:fontFamily="@font/tahoma"
                     android:maxLines="1"
-                    android:text="Control Panel"
+                    android:text="Панель управления"
                     android:textColor="@color/context_menu_text_selector"
                     android:textSize="13sp" />
 
@@ -287,7 +287,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="40dp"
                         android:background="@drawable/search_box_background"
-                        android:hint="Run ..."
+                        android:hint="Выполнить ..."
                         android:textColor="#000000"
                         android:textColorHint="#444444"
                         android:textSize="14sp"
