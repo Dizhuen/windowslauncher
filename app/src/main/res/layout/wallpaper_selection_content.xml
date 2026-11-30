@@ -562,7 +562,7 @@
             style="@style/Win95.CheckBox"
             android:layout_width="wrap_content"
             android:layout_height="20dp"
-            android:text="Show 'Desktop Agent'"
+            android:text="Показывать помощника"
             android:textColor="#000000"
             android:fontFamily="@font/micross_block"
             android:textSize="11dp"
@@ -580,7 +580,7 @@
             <TextView
                 android:layout_width="74dp"
                 android:layout_height="wrap_content"
-                android:text="Agent:"
+                android:text="Помощник:"
                 android:textColor="#000000"
                 android:fontFamily="@font/micross_block"
                 android:textSize="11dp" />
