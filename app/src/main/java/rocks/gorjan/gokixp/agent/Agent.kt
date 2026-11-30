@@ -25,7 +25,7 @@ data class Agent(
     val talkingDrawableRes: Int = 0,
     val widthDp: Int = 100,
     val heightDp: Int = 100,
-    val greeting: String = "Hi {USER}, I'm {AGENT_NAME}, welcome to Windows!",
+    val greeting: String = "Привет, {USER}! Я {AGENT_NAME}, добро пожаловать в Windows!",
     // How the AI is told to sound when the agent is answering real questions
     val persona: String = "",
     val voiceName: String = "Adult Male #2, American English (TruVoice)",
