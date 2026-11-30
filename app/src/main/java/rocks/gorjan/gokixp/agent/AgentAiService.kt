@@ -179,7 +179,7 @@ object AgentAiService {
     private const val ANTHROPIC_VERSION = "2023-06-01"
     // Routes a refused answer to another model instead of coming back empty handed
     private const val ANTHROPIC_FALLBACK_BETA = "server-side-fallback-2026-07-01"
-    private const val GEMINI_MODEL = "gemini-2.5-flash"
+    private const val GEMINI_MODEL = "gemini-3.8-flash"
     
     private val gson = Gson()
 
