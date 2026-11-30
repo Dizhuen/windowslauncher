@@ -145,6 +145,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
     private lateinit var appsRecyclerView: RecyclerView
     private lateinit var searchBox: EditText
     private var isKeyboardOpen = false
+    private var shouldAnimateLauncherReturn = false
     private var originalStartMenuLayoutParams: RelativeLayout.LayoutParams? = null
     // The menu an app-list folder (Accessories) opened, put away with the start menu
     private var startMenuFolderMenu: WinMenuPopup? = null
@@ -1143,6 +1144,9 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         setTheme(themeManager.getThemeStyleRes(theme))
 
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, android.R.anim.fade_in, android.R.anim.fade_out)
+        }
         instance = this
 
         binding = ActivityMainBinding.inflate(layoutInflater)
@@ -13715,6 +13719,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
 
     override fun onStop() {
         super.onStop()
+        shouldAnimateLauncherReturn = true
         // Nothing on screen to put a dot on. The refresh walks every desktop icon twice a
         // second, which is work done behind whatever the user actually opened. It is
         // started again in onStart, and its first run is immediate, so coming back finds
@@ -13743,8 +13748,43 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         super.onRestart()
     }
 
+    private fun playLauncherReturnAnimation() {
+        val interpolator = android.view.animation.PathInterpolator(0.16f, 1f, 0.3f, 1f)
+        if (::desktopContainer.isInitialized && desktopContainer.visibility == View.VISIBLE) {
+            desktopContainer.animate().cancel()
+            desktopContainer.alpha = 0f
+            desktopContainer.scaleX = 0.94f
+            desktopContainer.scaleY = 0.94f
+            desktopContainer.animate()
+                .withLayer()
+                .alpha(1f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(240L)
+                .setInterpolator(interpolator)
+                .start()
+        }
+        val taskbar = findViewById<View>(R.id.taskbar_container)
+        if (taskbar != null && taskbar.visibility == View.VISIBLE) {
+            taskbar.animate().cancel()
+            taskbar.alpha = 0f
+            taskbar.translationY = 18f * resources.displayMetrics.density
+            taskbar.animate()
+                .withLayer()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(240L)
+                .setInterpolator(interpolator)
+                .start()
+        }
+    }
+
     override fun onStart() {
         super.onStart()
+        if (shouldAnimateLauncherReturn) {
+            shouldAnimateLauncherReturn = false
+            playLauncherReturnAnimation()
+        }
         Log.d("MainActivity", "onStart called")
 
         // Reload wallpaper when app comes back to foreground
