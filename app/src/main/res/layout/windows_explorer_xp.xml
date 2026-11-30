@@ -28,7 +28,7 @@
         android:id="@+id/folder_name_small"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Folder Name"
+        android:text="Имя папки"
         android:lines="1"
         android:fontFamily="@font/tahoma"
         android:layout_marginTop="48dp"
@@ -125,7 +125,7 @@
         android:layout_marginBottom="2dp"
         android:textSize="12sp"
         android:textColor="@color/black"
-        android:text="12 items"/>
+        android:text="12 элементов"/>
 
 
     <View
