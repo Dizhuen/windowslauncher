@@ -7,7 +7,8 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "rocks.gorjan.gokixp"
+        applicationId = "rocks.gorjan.gokixp.ru"
+
         minSdk = 29
         targetSdk = 36
         versionCode = 30
