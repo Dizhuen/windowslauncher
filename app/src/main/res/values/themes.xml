@@ -36,8 +36,8 @@
     <style name="Theme.GokiXP.Launcher" parent="Base.Theme.GokiXP">
         <item name="android:windowShowWallpaper">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
-        <item name="android:windowAnimationStyle"@style/GokiXP.Launcher.NoAnimation</item>
-        <item name="android:windowDisablePreview"false</item>
+        <item name="android:windowAnimationStyle">@style/GokiXP.Launcher.NoAnimation</item>
+        <item name="android:windowDisablePreview">false</item>
         </style>
     <style name="GokiXP.Launcher.NoAnimation" parent="@android:style/Animation.Activity">
         <item name="android:activityOpenEnterAnimation">@null</item>
