@@ -55,7 +55,7 @@ object AppLaunchHelper {
 
     private fun buildLaunchOptions(sourceView: View?): ActivityOptions? {
         if (sourceView != null && sourceView.width > 0 && sourceView.height > 0) {
-            return ActivityOptions.makeClipRevealAnimation(
+            return ActivityOptions.makeScaleUpAnimation(
                 sourceView,
                 0,
                 0,
