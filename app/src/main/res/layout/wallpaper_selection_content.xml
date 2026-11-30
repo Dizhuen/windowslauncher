@@ -617,7 +617,7 @@
             <TextView
                 android:layout_width="74dp"
                 android:layout_height="wrap_content"
-                android:text="AI service:"
+                android:text="ИИ-сервис:"
                 android:textColor="#000000"
                 android:fontFamily="@font/micross_block"
                 android:textSize="11dp" />
@@ -642,7 +642,7 @@
             <TextView
                 android:layout_width="74dp"
                 android:layout_height="wrap_content"
-                android:text="API key:"
+                android:text="API-ключ:"
                 android:textColor="#000000"
                 android:fontFamily="@font/micross_block"
                 android:textSize="11dp" />
@@ -653,7 +653,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:background="@drawable/win98_edit_text_border"
-                android:hint="Paste your key"
+                android:hint="Вставьте ключ"
                 android:textColorHint="#808080"
                 android:textColor="#000000"
                 android:fontFamily="@font/micross_block"
