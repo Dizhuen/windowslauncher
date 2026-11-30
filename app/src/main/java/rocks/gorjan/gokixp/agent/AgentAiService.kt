@@ -23,9 +23,9 @@ enum class AiProvider(
     // Shown in small print under the question box, where the TTS credit sits otherwise
     val credit: String
 ) {
-    OPENAI("openai", "ChatGPT (OpenAI)", "agent_ai_key_openai", "answers by ChatGPT"),
-    ANTHROPIC("anthropic", "Claude (Anthropic)", "agent_ai_key_anthropic", "answers by Claude");
-
+    OPENAI("openai", "ChatGPT (OpenAI)", "agent_ai_key_openai", "ответы от ChatGPT"),
+    ANTHROPIC("anthropic", "Claude (Anthropic)", "agent_ai_key_anthropic", "ответы от Claude"),
+    GEMINI("gemini", "Gemini (Google)", "agent_ai_key_gemini", "ответы от Gemini");
     companion object {
         val DEFAULT = OPENAI
 
@@ -178,7 +178,8 @@ object AgentAiService {
     private const val ANTHROPIC_VERSION = "2023-06-01"
     // Routes a refused answer to another model instead of coming back empty handed
     private const val ANTHROPIC_FALLBACK_BETA = "server-side-fallback-2026-07-01"
-
+    private const val GEMINI_MODEL = "gemini-2.5-flash"
+    
     private val gson = Gson()
 
     fun systemPrompt(agent: Agent): String = buildString {
@@ -191,7 +192,7 @@ object AgentAiService {
         append(" You live on a Windows desktop and answer in character.")
         append(" Answer in one or two short sentences - it has to fit in a small speech bubble,")
         append(" and it gets read out by a 90s speech synthesiser, so write plain spoken text:")
-        append(" no markdown, no lists, no emoji, no stage directions.")
+        append(" no markdown, no lists, no emoji, no stage directions. Always answer in Russian (всегда отвечай на русском языке).")
     }
 
     /**
@@ -208,7 +209,7 @@ object AgentAiService {
         val provider = AgentAiSettings.provider(context)
         val apiKey = AgentAiSettings.apiKey(context, provider)
         if (apiKey.isEmpty()) {
-            onError("No ${provider.label} API key is set.")
+            onError("Не указан API-ключ для ${provider.label}.")
             return
         }
 
@@ -221,10 +222,11 @@ object AgentAiService {
                 val reply = when (provider) {
                     AiProvider.OPENAI -> askOpenAi(apiKey, agent, question, history)
                     AiProvider.ANTHROPIC -> askAnthropic(apiKey, agent, question, history)
+                    AiProvider.GEMINI -> askGemini(apiKey, agent, question, history)
                 }
                 handler.post {
                     if (reply.isBlank()) {
-                        onError("I didn't get an answer back.")
+                        onError("Ответ от ИИ не получен.")
                     } else {
                         // Only a real answer becomes part of the conversation
                         AgentAiMemory.record(context, agent, question, reply)
@@ -309,7 +311,19 @@ object AgentAiService {
             ?.trim()
             ?: ""
     }
-
+    private fun askGemini(apiKey: String, agent: Agent, question: String, history: List<AgentAiMemory.Turn>): String {
+        val contents = JsonArray().apply {
+            history.forEach { turn ->
+                add(JsonObject().apply { addProperty("role", if (turn.role == ROLE_USER) "user" else "model"); add("parts", JsonArray().apply { add(JsonObject().apply { addProperty("text", turn.text) }) }) })
+            }
+            add(JsonObject().apply { addProperty("role", "user"); add("parts", JsonArray().apply { add(JsonObject().apply { addProperty("text", question) }) }) })
+        }
+        val body = JsonObject().apply { add("systemInstruction", JsonObject().apply { add("parts", JsonArray().apply { add(JsonObject().apply { addProperty("text", systemPrompt(agent)) }) }) }); add("contents", contents); add("generationConfig", JsonObject().apply { addProperty("maxOutputTokens", 300) }) }
+        val response = post(url = "https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=$apiKey", headers = emptyMap(), body = body)
+        return response.getAsJsonArray("candidates")?.firstOrNull()?.asJsonObject?.getAsJsonObject("content")?.getAsJsonArray("parts")?.firstOrNull()?.asJsonObject?.get("text")?.asString?.trim() ?: ""
+    }
+    
+        
     private fun post(url: String, headers: Map<String, String>, body: JsonObject): JsonObject {
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
