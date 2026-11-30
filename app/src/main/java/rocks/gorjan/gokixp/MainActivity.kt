@@ -7720,7 +7720,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
                 Log.d("MainActivity", "Christmas lights margin changed to: ${progress}dp")
             }
 
-            override fun onStart()TrackingTouch(seekBar: android.widget.SeekBar?) {}
+            override fun onStartTrackingTouch(seekBar: android.widget.SeekBar?) {}
             override fun onStopTrackingTouch(seekBar: android.widget.SeekBar?) {}
         })
 
