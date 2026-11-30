@@ -370,7 +370,7 @@ class CalendarDataProvider(private val context: Context) : QuickGlanceDataProvid
                 val formattedTemp = mainActivity.formatTemperatureForWidget(temperature)
 
                 val condition = getWeatherCondition(weatherCode)
-                "$formattedTemp and $condition"
+                "$formattedTemp, $condition"
             } else {
                 "your pal, Clippy 3"
             }
@@ -382,35 +382,35 @@ class CalendarDataProvider(private val context: Context) : QuickGlanceDataProvid
     
     private fun getWeatherCondition(weatherCode: Int): String {
         return when (weatherCode) {
-            0 -> "clear sky"
-            1 -> "mainly clear"
-            2 -> "partly cloudy"
-            3 -> "overcast"
-            45 -> "fog"
-            48 -> "rime fog"
-            51 -> "light drizzle"
-            53 -> "moderate drizzle"
-            55 -> "dense drizzle"
-            56 -> "light freezing drizzle"
-            57 -> "dense freezing drizzle"
-            61 -> "light rain"
-            63 -> "moderate rain"
-            65 -> "heavy rain"
-            66 -> "light freezing rain"
-            67 -> "heavy freezing rain"
-            71 -> "light snowfall"
-            73 -> "moderate snowfall"
-            75 -> "heavy snowfall"
-            77 -> "snow grains"
-            80 -> "light rain showers"
-            81 -> "moderate rain showers"
-            82 -> "violent rain showers"
-            85 -> "light snow showers"
-            86 -> "heavy snow showers"
-            95 -> "thunderstorm"
-            96 -> "thunderstorm with slight hail"
-            99 -> "thunderstorm with heavy hail"
-            else -> "unknown conditions"
+            0 -> "ясно"
+            1 -> "ясно"
+            2 -> "переменная облачность"
+            3 -> "переменная облачность"
+            45 -> "туман"
+            48 -> "туман"
+            51 -> "морось"
+            53 -> "морось"
+            55 -> "морось"
+            56 -> "ледяная морось"
+            57 -> "ледяная морось"
+            61 -> "дождь"
+            63 -> "дождь"
+            65 -> "дождь"
+            66 -> "ледяной дождь"
+            67 -> "ледяной дождь"
+            71 -> "снег"
+            73 -> "снег"
+            75 -> "снег"
+            77 -> "снежная крупа"
+            80 -> "ливень"
+            81 -> "ливень"
+            82 -> "ливень"
+            85 -> "снегопад"
+            86 -> "снегопад"
+            95 -> "гроза"
+            96 -> "гроза со слабым градом"
+            99 -> "гроза с сильным градом"
+            else -> "неизвестно"
         }
     }
     
@@ -436,11 +436,11 @@ class CalendarDataProvider(private val context: Context) : QuickGlanceDataProvid
 //                Log.d("CalendarDataProvider", "Event '$title' is ongoing, started $minutesAgo minutes ago")
                 if (minutesAgo <= 15) { // Only show events that started within the last 15 minutes
                     val subtitle = if (minutesAgo == 0) {
-                        "just started"
+                        "только что началось"
                     } else if (minutesAgo == 1) {
-                        "started 1 minute ago"
+                        "началось 1 мин. назад"
                     } else {
-                        "started $minutesAgo minutes ago"
+                        "началось $minutesAgo мин. назад"
                     }
                     return QuickGlanceData(
                         title = title,
@@ -465,9 +465,9 @@ class CalendarDataProvider(private val context: Context) : QuickGlanceDataProvid
                 when {
                     minutesUntil <= 60 -> {
                         val subtitle = when (minutesUntil) {
-                            0 -> "starting now"
-                            1 -> "in 1 minute"
-                            else -> "in $minutesUntil minutes"
+                            0 -> "начинается сейчас"
+                            1 -> "через 1 мин."
+                            else -> "через $minutesUntil мин."
                         }
                         return QuickGlanceData(
                             title = title,
@@ -481,20 +481,20 @@ class CalendarDataProvider(private val context: Context) : QuickGlanceDataProvid
                     hoursUntil <= 6 -> {
                         val subtitle = when {
                             remainingMinutes == 0 -> {
-                                if (hoursUntil == 1) "In 1 hour" else "In $hoursUntil hours"
+                                if (hoursUntil == 1) "через $hoursUntil ч." else "через $hoursUntil ч."
                             }
                             hoursUntil == 1 -> {
                                 if (remainingMinutes == 1) {
-                                    "in 1 hour and 1 minute"
+                                    "через $hoursUntil ч. $remainingMinutes мин."
                                 } else {
-                                    "in 1 hour and $remainingMinutes minutes"
+                                    "через $hoursUntil ч. $remainingMinutes мин."
                                 }
                             }
                             else -> {
                                 if (remainingMinutes == 1) {
-                                    "in $hoursUntil hours and 1 minute"
+                                    "через $hoursUntil ч. $remainingMinutes мин."
                                 } else {
-                                    "in $hoursUntil hours and $remainingMinutes minutes"
+                                    "через $hoursUntil ч. $remainingMinutes мин."
                                 }
                             }
                         }
