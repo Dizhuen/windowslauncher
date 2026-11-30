@@ -10,19 +10,10 @@ object QuickGlanceDefaults {
 
     fun createDefaultContent(context: Context): QuickGlanceData {
         val calendar = Calendar.getInstance()
-        val dateFormat = SimpleDateFormat("EEEE, MMM d", Locale.getDefault())
-        val dayOfMonth = calendar.get(Calendar.DAY_OF_MONTH)
-
-        // Create ordinal suffix for day
-        val ordinalSuffix = when {
-            dayOfMonth in 11..13 -> "th" // Special cases for 11th, 12th, 13th
-            dayOfMonth % 10 == 1 -> "st"
-            dayOfMonth % 10 == 2 -> "nd"
-            dayOfMonth % 10 == 3 -> "rd"
-            else -> "th"
-        }
-
-        val formattedDate = dateFormat.format(calendar.time) + ordinalSuffix
+        val ruLocale = Locale("ru", "RU")
+        val dateFormat = SimpleDateFormat("EEEE, d MMMM", ruLocale)
+        val rawDate = dateFormat.format(calendar.time)
+        val formattedDate = rawDate.replaceFirstChar { if (it.isLowerCase()) it.titlecase(ruLocale) else it.toString() }
 
         // Get weather from cached data
         val weatherSubtitle = getWeatherSubtitle()
@@ -49,7 +40,7 @@ object QuickGlanceDefaults {
                 val formattedTemp = mainActivity.formatTemperatureForWidget(temperature)
 
                 val condition = getWeatherCondition(weatherCode)
-                var subtitle = "$formattedTemp and $condition"
+                var subtitle = "$formattedTemp, $condition"
 
                 // Append AQI description only when the opt-in setting is enabled
                 val aqi = mainActivity.getCachedAqi()
@@ -59,40 +50,40 @@ object QuickGlanceDefaults {
 
                 subtitle
             } else {
-                "your pal, Clippy"
+                "твой друг Скрепыш"
             }
         } catch (e: Exception) {
             Log.e("QuickGlanceDefaults", "Error getting weather subtitle", e)
-            "your pal, Clippy"
+            "твой друг Скрепыш"
         }
     }
 
     private fun getWeatherCondition(weatherCode: Int): String {
         return when (weatherCode) {
-            0 -> "clear"
-            1, 2, 3 -> "partly cloudy"
-            45, 48 -> "foggy"
-            51, 53, 55 -> "drizzling"
-            56, 57 -> "freezing drizzle"
-            61, 63, 65 -> "rainy"
-            66, 67 -> "freezing rain"
-            71, 73, 75 -> "snowy"
-            77 -> "snow grains"
-            80, 81, 82 -> "rain showers"
-            85, 86 -> "snow showers"
-            95 -> "thunderstorms"
-            96, 99 -> "heavy thunderstorms"
-            else -> "unknown"
+            0 -> "ясно"
+            1, 2, 3 -> "переменная облачность"
+            45, 48 -> "туман"
+            51, 53, 55 -> "морось"
+            56, 57 -> "ледяная морось"
+            61, 63, 65 -> "дождь"
+            66, 67 -> "ледяной дождь"
+            71, 73, 75 -> "снег"
+            77 -> "снежная крупа"
+            80, 81, 82 -> "ливень"
+            85, 86 -> "снегопад"
+            95 -> "гроза"
+            96, 99 -> "сильная гроза"
+            else -> "неизвестно"
         }
     }
 
     private fun getAqiDescription(aqi: Int): String {
         return when {
-            aqi <= 26 -> "good air quality"
-            aqi <= 33 -> "moderate air quality"
-            aqi <= 66 -> "moderate air quality"
-            aqi <= 100 -> "bad air quality"
-            else -> "hazardous air quality"
+            aqi <= 26 -> "хорошее качество воздуха"
+            aqi <= 33 -> "умеренное качество воздуха"
+            aqi <= 66 -> "умеренное качество воздуха"
+            aqi <= 100 -> "плохое качество воздуха"
+            else -> "опасное качество воздуха"
         }
     }
 
