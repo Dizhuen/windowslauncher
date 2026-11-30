@@ -1145,7 +1145,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
 
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, android.R.anim.fade_in, android.R.anim.fade_out)
+            overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0)
         }
         instance = this
 
@@ -13635,7 +13635,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         safeToTurnOffSplash?.visibility = View.GONE
 
         // Clear non-essential caches to free memory when app goes to background
-        clearNonEssentialCaches()
+        // clearNonEssentialCaches()
     }
 
     override fun onResume() {
@@ -13735,7 +13735,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         }
 
         // Release wallpaper bitmap to save memory when fully backgrounded
-        releaseWallpaperBitmap()
+        // releaseWallpaperBitmap()
 
         // Widgets don't need updating while nobody can see them
         if (::desktopWidgetManager.isInitialized) {
@@ -13752,26 +13752,26 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         val interpolator = android.view.animation.PathInterpolator(0.16f, 1f, 0.3f, 1f)
         if (::desktopContainer.isInitialized && desktopContainer.visibility == View.VISIBLE) {
             desktopContainer.animate().cancel()
-            desktopContainer.alpha = 0.7f
-            desktopContainer.scaleX = 0.97f
-            desktopContainer.scaleY = 0.97f
+            desktopContainer.alpha = 1f
+            desktopContainer.scaleX = 0.985f
+            desktopContainer.scaleY = 0.985f
             desktopContainer.animate()
                 .withLayer()
-                .alpha(1f)
+                // no alpha change
                 .scaleX(1f)
                 .scaleY(1f)
-                .setDuration(130L)
+                .setDuration(90L)
                 .setInterpolator(interpolator)
                 .start()
         }
         val taskbar = findViewById<View>(R.id.taskbar_container)
         if (taskbar != null && taskbar.visibility == View.VISIBLE) {
             taskbar.animate().cancel()
-            taskbar.alpha = 0.7f
+            taskbar.alpha = 1f
             taskbar.translationY = 8f * resources.displayMetrics.density
             taskbar.animate()
                 .withLayer()
-                .alpha(1f)
+                // no alpha change
                 .translationY(0f)
                 .setDuration(130L)
                 .setInterpolator(interpolator)
@@ -13788,13 +13788,13 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         Log.d("MainActivity", "onStart called")
 
         // Reload wallpaper when app comes back to foreground
-        reloadWallpaperBitmap()
+        // reloadWallpaperBitmap()
 
         // And pick the dots back up - see onStop, which puts them down.
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (!isDestroyed && !isFinishing) { startNotificationMonitoring() } }, 180L)
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (!isDestroyed && !isFinishing) { startNotificationMonitoring(); if (::desktopWidgetManager.isInitialized) desktopWidgetManager.startListening() } }, 180L)
 
         // Widgets catch up on whatever their apps sent while we were away
-        if (::desktopWidgetManager.isInitialized) desktopWidgetManager.startListening()
+        // moved into postDelayed above
     }
 
     override fun onNewIntent(intent: Intent?) {
