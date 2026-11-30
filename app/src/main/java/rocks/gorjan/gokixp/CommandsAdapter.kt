@@ -91,7 +91,7 @@ class CommandsAdapter(
             itemView.setOnClickListener {
                 val item = items[adapterPosition]
                 if (item is CommandListItem.RecentApp) {
-                    launchApp(item.appInfo)
+                    launchApp(item.appInfo, itemView)
                     onAppLaunched?.invoke(item.appInfo)
                     onItemClicked?.invoke()
                 }
@@ -216,7 +216,7 @@ class CommandsAdapter(
 
     override fun getItemCount(): Int = items.size
 
-    private fun launchApp(appInfo: AppInfo) {
+    private fun launchApp(appInfo: AppInfo, sourceView: View? = null) {
         try {
             // Check if it's a system app
             if (appInfo.packageName.startsWith("system.")) {
@@ -225,7 +225,7 @@ class CommandsAdapter(
                 mainActivity?.launchSystemApp(appInfo.packageName)
             } else {
                 // Launch regular Android app
-                AppLaunchHelper.launchApp(context, appInfo.packageName)
+                AppLaunchHelper.launchApp(context, appInfo.packageName, sourceView)
             }
         } catch (e: Exception) {
             // Handle launch error
