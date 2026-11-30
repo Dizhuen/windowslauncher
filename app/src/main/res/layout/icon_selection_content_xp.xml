@@ -18,7 +18,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginEnd="8dp"
-            android:text="Show icons from:"
+            android:text="Показывать значки из:"
             android:textColor="#000000"
             android:textSize="12sp"
             android:fontFamily="@font/tahoma" />
@@ -67,7 +67,7 @@
             android:paddingEnd="20dp"
             android:paddingTop="8dp"
             android:paddingBottom="8dp"
-            android:text="Browse..."
+            android:text="Обзор..."
             android:textSize="12sp"
             android:fontFamily="@font/tahoma"
             android:background="@drawable/button_xp_background"
