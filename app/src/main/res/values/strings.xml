@@ -1,20 +1,20 @@
 <resources>
     <string name="app_name">Windows Launcher</string>
-    <string name="action_settings">Settings</string>
-    <string name="taskbar_widget_description">Windows XP-style taskbar widget with clock and system tray</string>
-    <string name="accessibility_service_description">Allows the app to lock the screen using the shutdown button while preserving biometric unlock</string>
+    <string name="action_settings">Настройки</string>
+    <string name="taskbar_widget_description">Виджет панели задач в стиле Windows XP с часами и системным треем</string>
+    <string name="accessibility_service_description">Позволяет блокировать экран через кнопку «Завершение работы» с сохранением биометрической разблокировки</string>
 
     <!-- Screensaver. The list itself lives in SaverCatalog.kt, next to the ids it saves. -->
-    <string name="screensaver_dismiss_description">Tap to stop the screen saver</string>
+    <string name="screensaver_dismiss_description">Нажмите, чтобы остановить заставку</string>
 
     <!-- Attribution tag labels -->
-    <string name="attribution_weather">Weather location access</string>
-    <string name="attribution_system">System UI and audio services</string>
+    <string name="attribution_weather">Доступ к геолокации для погоды</string>
+    <string name="attribution_system">Системный интерфейс и аудиослужбы</string>
     <!-- Strings used for fragments for navigation -->
     <string name="first_fragment_label">First Fragment</string>
     <string name="second_fragment_label">Second Fragment</string>
-    <string name="next">Next</string>
-    <string name="previous">Previous</string>
+    <string name="next">Далее</string>
+    <string name="previous">Назад</string>
 
     <string name="lorem_ipsum">
         Lorem ipsum dolor sit amet, consectetur adipiscing elit. Nam in scelerisque sem. Mauris
