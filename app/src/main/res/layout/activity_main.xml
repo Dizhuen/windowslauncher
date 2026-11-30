@@ -161,7 +161,7 @@
             android:layout_height="17dp"
             android:lines="1"
             android:maxLines="1"
-            android:text="Notification title"
+            android:text="Заголовок уведомления"
             android:fontFamily="?primaryFontFamily"
             android:textSize="14sp"
             android:layout_marginTop="5dp"
@@ -172,7 +172,7 @@
 
         <TextView
             android:id="@+id/notification_text"
-            android:text="Notification text"
+            android:text="Текст уведомления"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
