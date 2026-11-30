@@ -107,7 +107,7 @@ class AppsAdapter(
             // the app back out of the list by position when they actually fire.
             itemView.setOnClickListener {
                 val app = boundApp() ?: return@setOnClickListener
-                launchApp(app)
+                launchApp(app, itemView)
             }
 
             itemView.setOnLongClickListener {
@@ -328,13 +328,13 @@ class AppsAdapter(
     }
 
     /** Opens [app] the way its row in the list would, closing the start menu. */
-    fun launchApp(app: AppInfo) {
+    fun launchApp(app: AppInfo, sourceView: View? = null) {
         if (app.isPrivate) {
             PrivateSpace.launch(context, app)
         } else if (MainActivity.isSystemApp(app.packageName)) {
             (context as? MainActivity)?.launchSystemApp(app.packageName)
         } else {
-            if (AppLaunchHelper.launchApp(context, app.packageName)) {
+            if (AppLaunchHelper.launchApp(context, app.packageName, sourceView)) {
                 onAppLaunched?.invoke(app)
             }
         }
