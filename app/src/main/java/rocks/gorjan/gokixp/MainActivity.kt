@@ -1283,7 +1283,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
 
         // Inset the whole launcher up to the system navigation bar (e.g. 3-button navigation),
         // so the desktop fills up to the nav bar instead of drawing under it.
-        setupNavigationBarInsets()
+        // setupNavigationBarInsets()
 
         // Request notification permission on first launch (Android 13+)
         requestNotificationPermissionIfNeeded()
@@ -11785,7 +11785,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
             val iconResource = themeManager.getRecycleBinIconRes(themeManager.getSelectedTheme(), isEmpty = true)
             val recycleDrawable = AppCompatResources.getDrawable(this, iconResource)!!
             val recycleBinAppInfo = AppInfo(
-                name = "Recycle Bin",
+                name = "Корзина",
                 packageName = "recycle.bin",
                 icon = recycleDrawable
             )
@@ -11823,7 +11823,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
             // Create My Computer as a desktop icon with theme-appropriate icon
             val myComputerDrawable = AppCompatResources.getDrawable(this, themeManager.getMyComputerIcon())!!
             val myComputerAppInfo = AppInfo(
-                name = "My Computer",
+                name = "Мой компьютер",
                 packageName = "my.computer",
                 icon = myComputerDrawable
             )
@@ -11881,7 +11881,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         // Create Windows dialog
         val windowsDialog = createThemedWindowsDialog()
         windowsDialog.windowIdentifier = windowId
-        windowsDialog.setTitle(if (themeManager.isWin7Theme()) "Computer" else "My Computer")
+        windowsDialog.setTitle(if (themeManager.isWin7Theme()) "Computer" else "Мой компьютер")
         windowsDialog.setTaskbarIcon(themeManager.getMyComputerIcon())
 
         // Inflate layout based on current theme (reuse Windows Explorer layouts)
