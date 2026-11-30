@@ -4502,7 +4502,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
                            }
                            return false
                         }
-            override fun onSingleTapUp(e: MotionEvent): Boolean {
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
                 Log.d("MainActivity", "Single tap detected")
                 hideContextMenu()
                 if (::desktopWidgetManager.isInitialized && desktopWidgetManager.isEditing()) {
@@ -7720,7 +7720,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
                 Log.d("MainActivity", "Christmas lights margin changed to: ${progress}dp")
             }
 
-            override fun onStartTrackingTouch(seekBar: android.widget.SeekBar?) {}
+            override fun onStart()TrackingTouch(seekBar: android.widget.SeekBar?) {}
             override fun onStopTrackingTouch(seekBar: android.widget.SeekBar?) {}
         })
 
@@ -13646,7 +13646,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         // Section 2.3, last row: with the folder closed, the Briefcase catches up when the
         // launcher comes back, and no more often than that. Storage permission may also have
         // been granted while we were away, which is what decides where the folder lives.
-        briefcase.store.forgetFolder()
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (isDestroyed || isFinishing) return@postDelayed; briefcase.store.forgetFolder()
         briefcase.syncOnResume()
 
         // Check for new apps when resuming and start periodic checking
@@ -13686,7 +13686,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         // it is the phone's phone or messaging app, which no program here can answer. Here
         // rather than in onCreate so that coming back from Android's default-apps screen
         // takes the wall down again, however the user left it.
-        enforceDefaultAppRoles()
+        enforceDefaultAppRoles() }, 200L)
     }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
@@ -13752,28 +13752,28 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         val interpolator = android.view.animation.PathInterpolator(0.16f, 1f, 0.3f, 1f)
         if (::desktopContainer.isInitialized && desktopContainer.visibility == View.VISIBLE) {
             desktopContainer.animate().cancel()
-            desktopContainer.alpha = 0f
-            desktopContainer.scaleX = 0.94f
-            desktopContainer.scaleY = 0.94f
+            desktopContainer.alpha = 0.7f
+            desktopContainer.scaleX = 0.97f
+            desktopContainer.scaleY = 0.97f
             desktopContainer.animate()
                 .withLayer()
                 .alpha(1f)
                 .scaleX(1f)
                 .scaleY(1f)
-                .setDuration(240L)
+                .setDuration(130L)
                 .setInterpolator(interpolator)
                 .start()
         }
         val taskbar = findViewById<View>(R.id.taskbar_container)
         if (taskbar != null && taskbar.visibility == View.VISIBLE) {
             taskbar.animate().cancel()
-            taskbar.alpha = 0f
-            taskbar.translationY = 18f * resources.displayMetrics.density
+            taskbar.alpha = 0.7f
+            taskbar.translationY = 8f * resources.displayMetrics.density
             taskbar.animate()
                 .withLayer()
                 .alpha(1f)
                 .translationY(0f)
-                .setDuration(240L)
+                .setDuration(130L)
                 .setInterpolator(interpolator)
                 .start()
         }
@@ -13791,7 +13791,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         reloadWallpaperBitmap()
 
         // And pick the dots back up - see onStop, which puts them down.
-        startNotificationMonitoring()
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (!isDestroyed && !isFinishing) { startNotificationMonitoring() } }, 180L)
 
         // Widgets catch up on whatever their apps sent while we were away
         if (::desktopWidgetManager.isInitialized) desktopWidgetManager.startListening()
