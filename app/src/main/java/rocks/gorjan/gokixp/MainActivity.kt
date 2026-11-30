@@ -3075,7 +3075,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
 
         // Create Windows-style dialog with correct theme from start
         val windowsDialog = createThemedWindowsDialog()
-        windowsDialog.setTitle("Select Agent")
+        windowsDialog.setTitle("Выбор агента")
 
         // Create content view
         val contentView = LinearLayout(this)
@@ -3205,7 +3205,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         if (::contextMenu.isInitialized) {
             // Create agent context menu items
             val menuItems = mutableListOf(
-                ContextMenuItem("Change Agent", isEnabled = true, action = {
+                ContextMenuItem("Сменить агента", isEnabled = true, action = {
                     Log.d("MainActivity", "Opening agent selection dialog from context menu")
                     showAgentSelectionDialog()
                 })
@@ -3213,10 +3213,10 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
 
             // Only worth offering while there is a chat the agent would otherwise carry on with
             if (AgentAiSettings.isAiMode(this) && AgentAiMemory.hasConversation(this, agent)) {
-                menuItems.add(ContextMenuItem("Forget Conversation", isEnabled = true, action = {
+                menuItems.add(ContextMenuItem("Забыть разговор", isEnabled = true, action = {
                     AgentAiMemory.forget(this)
                     speechBubbleView.showSpeech(
-                        "Forgotten! What were we talking about?",
+                        "Забыто! О чём мы говорили?",
                         agentView.x, agentView.y, agentView.width, agentView.height
                     )
                     Log.d("MainActivity", "Conversation with ${agent.name} forgotten")
@@ -4491,7 +4491,13 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
                     showContextMenu(e.x, e.y)
                 }
             }
-            
+                        override fun onDoubleTap(e: MotionEvent): Boolean {
+                           if (!isStartMenuVisible && !(::desktopWidgetManager.isInitialized && desktopWidgetManager.isEditing())) {
+                               lockScreen()
+                               return true
+                           }
+                           return false
+                        }
             override fun onSingleTapUp(e: MotionEvent): Boolean {
                 Log.d("MainActivity", "Single tap detected")
                 hideContextMenu()
@@ -8328,7 +8334,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
     ) {
         // Create Windows-style dialog with correct theme from start
         val windowsDialog = createThemedWindowsDialog()
-        windowsDialog.setTitle("Apply Wallpaper To")
+        windowsDialog.setTitle("Применить обои к")
 
         // Get current theme for button styling
         val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
@@ -10987,7 +10993,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
             }
         } else {
             // Accessibility service not enabled, request it
-            Toast.makeText(this,"Enable the 'Windows Launcher' accessibility service to use screen lock", Toast.LENGTH_LONG).show()
+            Toast.makeText(this,"Включите службу специальных возможностей 'Windows Launcher' для блокировки экрана", Toast.LENGTH_LONG).show()
             requestAccessibilityPermission()
             return
         }
