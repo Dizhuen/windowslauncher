@@ -146,6 +146,9 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
     private lateinit var searchBox: EditText
     private var isKeyboardOpen = false
     private var shouldAnimateLauncherReturn = false
+    private val lifecycleHandler = Handler(Looper.getMainLooper())
+    private var pendingResumeRunnable: Runnable? = null
+    private var pendingStartRunnable: Runnable? = null
     private var originalStartMenuLayoutParams: RelativeLayout.LayoutParams? = null
     // The menu an app-list folder (Accessories) opened, put away with the start menu
     private var startMenuFolderMenu: WinMenuPopup? = null
@@ -1144,6 +1147,8 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         setTheme(themeManager.getThemeStyleRes(theme))
 
         super.onCreate(savedInstanceState)
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+        window.setWindowAnimations(0)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0)
             overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
@@ -13609,6 +13614,8 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
 
     override fun onPause() {
         super.onPause()
+        pendingResumeRunnable?.let { lifecycleHandler.removeCallbacks(it) }
+        pendingResumeRunnable = null
         // Stop periodic app checking when paused
         stopPeriodicAppChecking()
 
@@ -13641,13 +13648,13 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
 
     override fun onResume() {
         super.onResume()
-        window.decorView.post { if (!isDestroyed && !isFinishing) refreshWeatherIfNeeded() }
+        pendingResumeRunnable?.let { lifecycleHandler.removeCallbacks(it) }
         desktopDestroyer?.resume()
 
         // Section 2.3, last row: with the folder closed, the Briefcase catches up when the
         // launcher comes back, and no more often than that. Storage permission may also have
         // been granted while we were away, which is what decides where the folder lives.
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (isDestroyed || isFinishing) return@postDelayed; briefcase.store.forgetFolder()
+        pendingResumeRunnable = Runnable { pendingResumeRunnable = null; if (isDestroyed || isFinishing) return@Runnable; briefcase.store.forgetFolder()
         briefcase.syncOnResume()
 
         // Check for new apps when resuming and start periodic checking
@@ -13687,8 +13694,9 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         // it is the phone's phone or messaging app, which no program here can answer. Here
         // rather than in onCreate so that coming back from Android's default-apps screen
         // takes the wall down again, however the user left it.
-        enforceDefaultAppRoles() }, 200L)
-    }
+        refreshWeatherIfNeeded(); enforceDefaultAppRoles() }
+            pendingResumeRunnable?.let { lifecycleHandler.postDelayed(it, 200L) }
+                                                                          }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
@@ -13720,6 +13728,10 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
 
     override fun onStop() {
         super.onStop()
+        pendingStartRunnable?.let { lifecycleHandler.removeCallbacks(it) }
+        pendingStartRunnable = null
+        pendingResumeRunnable?.let { lifecycleHandler.removeCallbacks(it) }
+        pendingResumeRunnable = null
         shouldAnimateLauncherReturn = true
         // Nothing on screen to put a dot on. The refresh walks every desktop icon twice a
         // second, which is work done behind whatever the user actually opened. It is
@@ -13791,8 +13803,10 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         // reloadWallpaperBitmap()
 
         // And pick the dots back up - see onStop, which puts them down.
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (!isDestroyed && !isFinishing) { startNotificationMonitoring(); if (::desktopWidgetManager.isInitialized) desktopWidgetManager.startListening() } }, 180L)
-
+        pendingStartRunnable?.let { lifecycleHandler.removeCallbacks(it) }
+        pendingStartRunnable = Runnable { pendingStartRunnable = null; if (!isDestroyed && !isFinishing) { startNotificationMonitoring(); if (::desktopWidgetManager.isInitialized) desktopWidgetManager.startListening() } }
+        pendingStartRunnable?.let { lifecycleHandler.postDelayed(it, 180L) }
+        
         // Widgets catch up on whatever their apps sent while we were away
         // moved into postDelayed above
     }
