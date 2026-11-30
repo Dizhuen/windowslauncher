@@ -13616,6 +13616,17 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         super.onPause()
         pendingResumeRunnable?.let { lifecycleHandler.removeCallbacks(it) }
         pendingResumeRunnable = null
+        if (::desktopContainer.isInitialized) {
+            desktopContainer.animate().cancel()
+            desktopContainer.alpha = 1f
+            desktopContainer.scaleX = 1f
+            desktopContainer.scaleY = 1f
+        }
+        findViewById<View>(R.id.taskbar_container)?.let { taskbar ->
+            taskbar.animate().cancel()
+            taskbar.alpha = 1f
+            taskbar.translationY = 0f
+        }
         // Stop periodic app checking when paused
         stopPeriodicAppChecking()
 
@@ -13762,33 +13773,41 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
     }
 
     private fun playLauncherReturnAnimation() {
-        val interpolator = android.view.animation.PathInterpolator(0.16f, 1f, 0.3f, 1f)
+        val interpolator = android.view.animation.PathInterpolator(0.22f, 1f, 0.36f, 1f)
+        val density = resources.displayMetrics.density
         if (::desktopContainer.isInitialized && desktopContainer.visibility == View.VISIBLE) {
             desktopContainer.animate().cancel()
-            desktopContainer.alpha = 1f
-            desktopContainer.scaleX = 0.985f
-            desktopContainer.scaleY = 0.985f
-            desktopContainer.animate()
-                .withLayer()
-                // no alpha change
-                .scaleX(1f)
-                .scaleY(1f)
-                .setDuration(90L)
-                .setInterpolator(interpolator)
-                .start()
+            desktopContainer.alpha = 0f
+            desktopContainer.scaleX = 0.94f
+            desktopContainer.scaleY = 0.94f
         }
         val taskbar = findViewById<View>(R.id.taskbar_container)
         if (taskbar != null && taskbar.visibility == View.VISIBLE) {
             taskbar.animate().cancel()
-            taskbar.alpha = 1f
-            taskbar.translationY = 8f * resources.displayMetrics.density
-            taskbar.animate()
-                .withLayer()
-                // no alpha change
-                .translationY(0f)
-                .setDuration(130L)
-                .setInterpolator(interpolator)
-                .start()
+            taskbar.alpha = 0f
+            taskbar.translationY = 18f * density
+        }
+        window.decorView.postOnAnimation {
+            if (isDestroyed || isFinishing) return@postOnAnimation
+            if (::desktopContainer.isInitialized && desktopContainer.visibility == View.VISIBLE) {
+                desktopContainer.animate()
+                    .withLayer()
+                    .alpha(1f)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(220L)
+                    .setInterpolator(interpolator)
+                    .start()
+            }
+            if (taskbar != null && taskbar.visibility == View.VISIBLE) {
+                taskbar.animate()
+                    .withLayer()
+                    .alpha(1f)
+                    .translationY(0f)
+                    .setDuration(240L)
+                    .setInterpolator(interpolator)
+                    .start()
+            }
         }
     }
 
@@ -13796,6 +13815,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         super.onStart()
         if (shouldAnimateLauncherReturn) {
             shouldAnimateLauncherReturn = false
+            playLauncherReturnAnimation()
         }
         Log.d("MainActivity", "onStart called")
 
