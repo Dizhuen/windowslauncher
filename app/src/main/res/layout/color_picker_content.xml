@@ -18,7 +18,7 @@
         app:layout_winY="6"
         app:layout_winW="120"
         app:layout_winH="12"
-        app:winText="Basic colors:" />
+        app:winText="Основные цвета:" />
 
     <rocks.gorjan.gokixp.winui.dialog.WinLayout
         android:id="@+id/color_grid"
@@ -62,7 +62,7 @@
         app:layout_winY="186"
         app:layout_winW="75"
         app:layout_winH="23"
-        app:winText="OK" />
+        app:winText="ОК" />
 
     <rocks.gorjan.gokixp.winui.dialog.WinButton
         android:id="@+id/color_cancel_button"
@@ -70,6 +70,6 @@
         app:layout_winY="186"
         app:layout_winW="75"
         app:layout_winH="23"
-        app:winText="Cancel" />
+        app:winText="Отмена" />
 
 </rocks.gorjan.gokixp.winui.dialog.WinLayout>
