@@ -28,6 +28,8 @@ jobs:
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
         run: |
+          python3 -m pip install --quiet pillow
+          python3 scripts/localize_start_buttons_ru.py
           chmod +x gradlew
           ./gradlew assembleRelease -PciVersionCode=${{ github.run_number }} --no-daemon
 
