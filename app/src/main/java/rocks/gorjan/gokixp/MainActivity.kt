@@ -3846,6 +3846,36 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
             // Return insets to allow other listeners to handle them
             insets
         }
+
+        androidx.core.view.ViewCompat.setWindowInsetsAnimationCallback(
+            rootView,
+            object : androidx.core.view.WindowInsetsAnimationCompat.Callback(
+                DISPATCH_MODE_CONTINUE_ON_SUBTREE
+            ) {
+                override fun onProgress(
+                    insets: androidx.core.view.WindowInsetsCompat,
+                    runningAnimations: MutableList<androidx.core.view.WindowInsetsAnimationCompat>
+                ): androidx.core.view.WindowInsetsCompat {
+                    if (isStartMenuVisible) {
+                        val startMenuContainer = findViewById<View>(R.id.start_menu_container)
+                        val imeAnimating = runningAnimations.any {
+                            (it.typeMask and androidx.core.view.WindowInsetsCompat.Type.ime()) != 0
+                        }
+                        if (startMenuContainer != null && imeAnimating) {
+                            val imeBottom = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime()).bottom
+                            val navBottom = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).bottom
+                            val shift = maxOf(0, imeBottom - navBottom)
+                            startMenuContainer.translationY = if (isKeyboardOpen) 0f else -shift.toFloat() * 0.15f
+                        }
+                    }
+                    return insets
+                }
+
+                override fun onEnd(animation: androidx.core.view.WindowInsetsAnimationCompat) {
+                    findViewById<View>(R.id.start_menu_container)?.translationY = 0f
+                }
+            }
+        )
     }
     
     private fun adjustStartMenuForKeyboard() {
@@ -10920,6 +10950,32 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         applyWallpaperFocusXToImageView(wallpaperImageView, focusX)
     }
 
+    private fun updateStatusBarContrastForDrawable(drawable: Drawable) {
+        try {
+            val bitmap = (drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap ?: return
+            if (bitmap.isRecycled || bitmap.width <= 0 || bitmap.height <= 0 ||
+                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && bitmap.config == android.graphics.Bitmap.Config.HARDWARE)
+            ) return
+            val sampleY = (bitmap.height * 0.03f).toInt().coerceIn(0, bitmap.height - 1)
+            val stepX = maxOf(1, bitmap.width / 8)
+            var totalLuminance = 0.0
+            var samples = 0
+            var x = stepX / 2
+            while (x < bitmap.width && samples < 8) {
+                val pixel = bitmap.getPixel(x, sampleY)
+                totalLuminance += androidx.core.graphics.ColorUtils.calculateLuminance(pixel)
+                samples++
+                x += stepX
+            }
+            if (samples > 0) {
+                val isLight = (totalLuminance / samples) > 0.58
+                androidx.core.view.WindowInsetsControllerCompat(window, window.decorView)
+                    .isAppearanceLightStatusBars = isLight
+            }
+        } catch (_: Exception) {
+        }
+    }
+
     private fun applyWallpaperDrawable(drawable: Drawable, uri: Uri? = null) {
         val mainBackground = findViewById<RelativeLayout>(R.id.main_background)
 
@@ -10960,6 +11016,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
 
         // Set the wallpaper image
         wallpaperImageView.setImageDrawable(drawable)
+        updateStatusBarContrastForDrawable(drawable)
 
         // Apply the saved horizontal focus offset for the current theme
         val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
@@ -11668,6 +11725,13 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
             window.navigationBarColor = android.graphics.Color.TRANSPARENT
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 window.isNavigationBarContrastEnforced = false
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                } else {
+                    android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+            }
             }
         } catch (e: Exception) {
             Log.e("MainActivity", "Error enabling edge-to-edge", e)
