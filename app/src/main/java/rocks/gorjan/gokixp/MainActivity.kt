@@ -100,6 +100,8 @@ import rocks.gorjan.gokixp.apps.lights.ChristmasLightsManager
 import rocks.gorjan.gokixp.apps.lights.SnowfallManager
 import rocks.gorjan.gokixp.apps.mm2cars.TaskbarCarsManager
 import rocks.gorjan.gokixp.apps.minesweeper.MinesweeperGame
+import rocks.gorjan.gokixp.apps.commandprompt.CommandPromptApp
+import rocks.gorjan.gokixp.apps.commandprompt.DosEra
 import rocks.gorjan.gokixp.apps.notepad.NotepadApp
 import rocks.gorjan.gokixp.apps.solitare.SolitareGame
 import rocks.gorjan.gokixp.quickglance.QuickGlanceWidget
@@ -124,6 +126,7 @@ import java.util.concurrent.TimeUnit
 import androidx.core.graphics.toColorInt
 import androidx.core.view.isVisible
 import androidx.core.view.isEmpty
+import androidx.core.view.updateLayoutParams
 import androidx.window.layout.WindowInfoTracker
 import androidx.window.layout.FoldingFeature
 import kotlinx.coroutines.flow.collectLatest
@@ -652,6 +655,19 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
     
     companion object {
         const val PREFS_NAME = "taskbar_widget_prefs"  // Public constant for shared preferences name
+
+        /** Where the Color... button's solid wallpapers are written, under filesDir. */
+        private const val SOLID_WALLPAPER_DIR = "solid_wallpapers"
+
+        /** The Color dialog's basic colours, row by row, as Windows lays them out. */
+        private val BASIC_COLORS = intArrayOf(
+            0xFF8080, 0xFFFF80, 0x80FF80, 0x00FF80, 0x80FFFF, 0x0080FF, 0xFF80C0, 0xFF80FF,
+            0xFF0000, 0xFFFF00, 0x80FF00, 0x00FF40, 0x00FFFF, 0x0080C0, 0x8080C0, 0xFF00FF,
+            0x804040, 0xFF8040, 0x00FF00, 0x008080, 0x004080, 0x8080FF, 0x800040, 0xFF0080,
+            0x800000, 0xFF8000, 0x008000, 0x008040, 0x0000FF, 0x0000A0, 0x800080, 0x8000FF,
+            0x400000, 0x804000, 0x004000, 0x004040, 0x000080, 0x000040, 0x400040, 0x400080,
+            0x000000, 0x808000, 0x808040, 0x808080, 0x408080, 0xC0C0C0, 0x3A6EA5, 0xFFFFFF,
+        )
         private const val KEY_DESKTOP_ICONS = "desktop_icons"
         private const val KEY_DESKTOP_CURRENT_PAGE = "desktop_current_page"
         private const val KEY_PINNED_APPS = "pinned_apps"
@@ -674,7 +690,18 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
             "system.pinball", "system.solitare", "system.destroyer"
         )
         private val ACCESSORIES_OWN =
-            listOf("system.clock", "system.internet_explorer", "system.notepad", "system.paint", "system.explorer")
+            listOf(
+                "system.clock", "system.command_prompt", "system.internet_explorer",
+                "system.notepad", "system.paint", "system.explorer"
+            )
+        /** Windows' own names for programs whose exe name here is a different one. */
+        private val PROGRAM_ALIASES = mapOf(
+            "sol" to "system.solitare",
+            "solitaire" to "system.solitare",
+            "winmine" to "system.minesweeper",
+            "command" to "system.command_prompt",
+            "iexplorer" to "system.internet_explorer"
+        )
         private val ACCESSORIES_PROGRAMS =
             (ACCESSORIES_ENTERTAINMENT + ACCESSORIES_GAMES + ACCESSORIES_OWN).toSet()
 
@@ -762,6 +789,12 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         private const val KEY_CHRISTMAS_LIGHTS_MARGIN = "christmas_lights_margin"
         private const val KEY_MM2_CARS_VISIBLE = "mm2_cars_visible"
         private const val KEY_TASKBAR_HEIGHT_OFFSET = "taskbar_height_offset"
+        private const val KEY_UI_SCALE_PERCENT = "ui_scale_percent"
+        /** Followed by the percentage, see [DesktopArrangement]. */
+        private const val KEY_DESKTOP_ICONS_AT_SIZE = "desktop_icons_at_"
+        /** The largest Start menu with its margins, see start_menu in activity_main.xml. */
+        private const val START_MENU_WIDTH_DP = 417
+        private const val START_MENU_HEIGHT_DP = 670
         private const val KEY_SHOWN_WELCOME_FOR_VERSION = "shown_welcome_for_version"
         private const val KEY_SYSTEM_TRAY_VISIBLE = "system_tray_visible"
         // The int this used to be: the spinner's position back when the list was
@@ -774,6 +807,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         private const val KEY_AUTO_SYNC_GOOGLE_DRIVE = "auto_sync_google_drive"
         private const val KEY_WINDOW_STATES = "window_states"
         private const val KEY_TAP_TO_HIDE_ICONS = "tap_to_hide_icons"
+        private const val KEY_TAP_TASKBAR_TO_SEARCH = "tap_taskbar_to_search"
         private const val KEY_OPEN_URLS_IN_IE = "open_urls_in_ie"
         private const val KEY_SHOW_AQI = "show_aqi"
         private const val AIRCARE_URL = "https://getaircare.com"
@@ -1157,6 +1191,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
 
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        keepStartMenuOnScreen()
 
         // Get SharedPreferences for onCreate initialization
         val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
@@ -1395,7 +1430,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
                 val taskbarEmptySpace = taskbarContainer.findViewById<View>(R.id.taskbar_empty_space)
                 taskbarEmptySpace?.setOnClickListener {
                     Log.d("MainActivity", "Taskbar empty space clicked!")
-                    launchWebSearch()
+                    if (isTapTaskbarToSearchEnabled()) launchWebSearch()
                 }
             } catch (e: Exception) {
                 Log.w("MainActivity", "Failed to set up taskbar empty space click handler: ${e.message}")
@@ -1407,10 +1442,10 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         val dateContainer = findViewById<LinearLayout>(R.id.date_container)
         dateContainer.setOnClickListener { openCalendarApp() }
         
-        // Time display opens clock
-        clockTime.setOnClickListener { openClockApp() }
-        // On 3.1 the clock is a minimized icon, so tapping its picture should open it too
-        findViewById<View>(R.id.win31_clock_icon)?.setOnClickListener { openClockApp() }
+        // Time display opens the default clock app (the Date/Time window is still in the Start menu)
+        clockTime.setOnClickListener { openDefaultClockApp() }
+        // On 3.1 the clock is a minimized icon, so tapping its picture should open the clock too
+        findViewById<View>(R.id.win31_clock_icon)?.setOnClickListener { openDefaultClockApp() }
         
         // Shutdown button will be set up after theme layout is loaded in setupStartMenu()
 
@@ -1797,6 +1832,11 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
             showNotepadDialog()
         }
 
+        // Register the MS-DOS Prompt, which is the Command Prompt from XP on
+        systemAppActions["system.command_prompt"] = { _ ->
+            showCommandPromptDialog()
+        }
+
         // Register Paint
         systemAppActions["system.paint"] = { appInfo ->
             showPaintDialog()
@@ -1880,6 +1920,16 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
                 exeName = "notepad.exe",
                 packageName = "system.notepad",
                 icon = createSquareDrawable(notepadDrawable)
+            ))
+        }
+
+        // MS-DOS Prompt / Command Prompt - named and drawn for the shell in force
+        AppCompatResources.getDrawable(this, themeManager.getCommandPromptIcon())?.let {
+            systemApps.add(AppInfo(
+                name = commandPromptEra().windowTitle,
+                exeName = "cmd.exe",
+                packageName = "system.command_prompt",
+                icon = createSquareDrawable(it)
             ))
         }
 
@@ -2030,16 +2080,6 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
     fun getSystemAppIconDrawable(packageName: String): android.graphics.drawable.Drawable? {
         val systemApps = getSystemAppsList()
         return systemApps.find { it.packageName == packageName }?.icon
-    }
-
-    private fun openClockApp() {
-        // Set cursor to busy while loading
-        setCursorBusy()
-
-        // Defer the actual loading to allow cursor to render
-        Handler(Looper.getMainLooper()).post {
-            createAndShowClockDialog()
-        }
     }
 
     private fun createAndShowClockDialog() {
@@ -2457,6 +2497,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
                 program("Control Panel", R.drawable.win31_control_panel) { openPhoneSettings() },
                 program("Windows Setup", R.drawable.win31_setup) { checkForUpdates(true) },
                 program("About Windows", R.drawable.win31_write) { showWelcomeToWindows() },
+                program("MS-DOS Prompt", R.drawable.win31_msdos) { launchSystemApp("system.command_prompt") },
             ),
             "Accessories" to listOf(
                 program("Paintbrush", R.drawable.win31_paintbrush) { launchSystemApp("system.paint") },
@@ -2605,6 +2646,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
                 "system.internet_explorer" ->AppCompatResources.getDrawable(this, themeManager.getIEIcon())
                 "system.notepad" ->AppCompatResources.getDrawable(this, themeManager.getNotepadIcon())
                 "system.paint" ->AppCompatResources.getDrawable(this, themeManager.getPaintIcon())
+                "system.command_prompt" -> AppCompatResources.getDrawable(this, themeManager.getCommandPromptIcon())
                 "system.clock" ->AppCompatResources.getDrawable(this, themeManager.getClockIcon())
                 "system.explorer" ->AppCompatResources.getDrawable(this, themeManager.getMyComputerIcon())
                 "system.solitare" ->AppCompatResources.getDrawable(this, themeManager.getSolitareIcon())
@@ -2798,6 +2840,11 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
     private fun isTapToHideIconsEnabled(): Boolean {
         val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
         return prefs.getBoolean(KEY_TAP_TO_HIDE_ICONS, false) // Default to off
+    }
+
+    private fun isTapTaskbarToSearchEnabled(): Boolean {
+        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        return prefs.getBoolean(KEY_TAP_TASKBAR_TO_SEARCH, true) // Default to on
     }
 
     private fun isOpenUrlsInIeEnabled(): Boolean {
@@ -3799,8 +3846,8 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
 
             // Adjust container to fill available space
             layoutParams.removeRule(RelativeLayout.ALIGN_PARENT_BOTTOM)
-            layoutParams.height = availableHeight
-            layoutParams.topMargin = 0
+            layoutParams.height = (availableHeight * startMenuShrink).toInt()
+            layoutParams.topMargin = availableHeight - layoutParams.height
             layoutParams.bottomMargin = 0
 
         } else {
@@ -3814,6 +3861,8 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         }
 
         startMenuContainer.layoutParams = layoutParams
+        // The copy may be from before a rotation, and its shrink margins with it
+        if (!isKeyboardOpen) applyStartMenuShrink()
     }
     
     private fun loadInstalledApps() {
@@ -4087,6 +4136,15 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
             return
         }
 
+        // A program name, as typed into the real Run box: cmd, mspaint.exe, C:\WINDOWS\SOL.EXE
+        val program = query.lowercase().substringAfterLast('\\').removeSuffix(".exe")
+        runnablePrograms()[program]?.let { packageName ->
+            // In the order a row of the list does it
+            launchSystemApp(packageName)
+            hideStartMenu()
+            return
+        }
+
         if (appsAdapter?.launchFirstResult() == true) {
             Log.d("MainActivity", "Enter launched first search result for '$query'")
             return
@@ -4095,6 +4153,14 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         openSearchWithQuery(query)
         hideStartMenu()
     }
+
+    /**
+     * The launcher's own programs by the name Run and the Command Prompt know them by: each
+     * one's exe name without ".exe", plus the real Windows names where ours differ.
+     */
+    private fun runnablePrograms(): Map<String, String> =
+        getSystemAppsList().mapNotNull { app -> app.exeName?.let { it.lowercase().removeSuffix(".exe") to app.packageName } }.toMap() +
+            PROGRAM_ALIASES
 
     private fun openSearchWithQuery(query: String) {
         // Open Internet Explorer floating window with Google search
@@ -4257,6 +4323,8 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
             originalStartMenuLayoutParams?.let { originalParams ->
                 val startMenuContainer = findViewById<androidx.constraintlayout.widget.ConstraintLayout>(R.id.start_menu_container)
                 startMenuContainer?.layoutParams = originalParams
+                // The copy may be from before a rotation, and its shrink margins with it
+                applyStartMenuShrink()
             }
             // Reset saved params so they get re-saved fresh next time
             originalStartMenuLayoutParams = null
@@ -4405,6 +4473,9 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
                     }
                     desktopDestroyer?.onBackPressed() == true -> {
                         Log.d("MainActivity", "Back pressed (modern): handled by Desktop Destroyer")
+                    }
+                    wmpAppInstance?.onBackPressed() == true -> {
+                        Log.d("MainActivity", "Back pressed: Media Player left the full screen")
                     }
                     isStartMenuVisible -> {
                         // If start menu is open, close it
@@ -5897,7 +5968,9 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
     private fun showIconSelectionDialog(
         iconView: DesktopIconView? = null,
         folderIcon: DesktopIcon? = null,
-        folderDialog: WindowsDialog? = null
+        folderDialog: WindowsDialog? = null,
+        explorerFolder: File? = null,
+        onExplorerFolderChanged: (() -> Unit)? = null
     ) {
         // Create Windows-style dialog with correct theme from start
         val windowsDialog = createThemedWindowsDialog()
@@ -5942,6 +6015,16 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         val desktopIcon = iconView?.getDesktopIcon() ?: folderIcon
 
         // Add default icon immediately
+        if (explorerFolder != null) {
+            ContextCompat.getDrawable(this, themeManager.getFolderIconRes(selectedTheme))?.let { folderDefault ->
+                initialIcons.add(CustomIconItem(
+                    name = "Default",
+                    drawable = createSquareDrawable(folderDefault),
+                    isDefault = true,
+                    filePath = "default"
+                ))
+            }
+        }
         desktopIcon?.let { icon ->
             val defaultIcon = loadAppIcon(icon.packageName)
             if (defaultIcon != null) {
@@ -5957,6 +6040,12 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
 
         // Applies an icon path ("default", a bundled asset, or an imported image) and closes the window
         fun applyChosenIcon(iconPath: String) {
+            if (explorerFolder != null) {
+                setExplorerFolderIcon(explorerFolder, iconPath)
+                onExplorerFolderChanged?.invoke()
+                floatingWindowManager.removeWindow(windowsDialog)
+                return
+            }
             val packageName = desktopIcon?.packageName ?: ""
 
             // Apply the custom icon immediately
@@ -6842,6 +6931,65 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
     }
 
     /**
+     * The icon the user gave a folder in the explorer, or null for the standard one. Unless
+     * [loadIfMissing] the answer comes from the bitmap cache only, so a list can ask for it
+     * on the main thread; the explorer loads them with it set from its own worker thread.
+     */
+    fun getExplorerFolderIcon(dir: File, loadIfMissing: Boolean = false): Drawable? {
+        val iconPath = customIconMappings[rocks.gorjan.gokixp.apps.explorer.FolderIconKeys.keyFor(dir.absolutePath)]
+            ?: return null
+        val cacheKey = "custom_dir_$iconPath"
+        iconBitmapCache.get(cacheKey)?.let { return it.toDrawable(resources) }
+        if (!loadIfMissing) return null
+        return try {
+            loadIconFromPath(iconPath)?.let { createSquareDrawable(it, cacheKey) }
+        } catch (e: Exception) {
+            // The image is gone: the folder shows the standard icon
+            null
+        }
+    }
+
+    /** Stores the icon picked for an explorer folder in this theme's icon map ("default" clears it). */
+    private fun setExplorerFolderIcon(dir: File, iconPath: String) {
+        val key = rocks.gorjan.gokixp.apps.explorer.FolderIconKeys.keyFor(dir.absolutePath)
+        if (iconPath == "default") customIconMappings.remove(key) else customIconMappings[key] = iconPath
+        saveCustomIconMappings()
+        pruneUnusedImportedIcons()
+    }
+
+    /** Opens Change Icon for an explorer folder; [onChanged] runs once an icon is picked. */
+    fun showExplorerFolderIconDialog(dir: File, onChanged: () -> Unit) {
+        showIconSelectionDialog(explorerFolder = dir, onExplorerFolderChanged = onChanged)
+    }
+
+    /** Folder icons follow a folder that was renamed or moved, in every theme's map. */
+    fun moveExplorerFolderIcons(from: File, to: File) {
+        rewriteExplorerFolderIcons {
+            rocks.gorjan.gokixp.apps.explorer.FolderIconKeys.move(it, from.absolutePath, to.absolutePath)
+        }
+    }
+
+    /** Folder icons go with a deleted folder and the folders in it, in every theme's map. */
+    fun dropExplorerFolderIcons(dir: File) {
+        rewriteExplorerFolderIcons {
+            rocks.gorjan.gokixp.apps.explorer.FolderIconKeys.remove(it, dir.absolutePath)
+        }
+    }
+
+    private fun rewriteExplorerFolderIcons(rewrite: (String) -> String) {
+        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit {
+            for (theme in AppTheme.all()) {
+                val stored = prefs.getString(theme.customIconsKey, null) ?: continue
+                val rewritten = rewrite(stored)
+                if (rewritten != stored) putString(theme.customIconsKey, rewritten)
+            }
+        }
+        loadCustomIconMappings()
+        pruneUnusedImportedIcons()
+    }
+
+    /**
      * Central function to get app icon - returns custom icon if available, otherwise default icon
      * This function handles theme awareness and should be used from all places (desktop, command list, app list)
      */
@@ -7169,7 +7317,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         // Create Windows-style dialog with themed context and correct theme from start
         val windowsDialog = WindowsDialog(themedContext, initialTheme = currentTheme)
         windowsDialog.setTitle("Display Properties")
-        windowsDialog.setWindowSize(360, 402)
+        windowsDialog.setWindowSizeToContent()
 
         // Set theme-appropriate taskbar icon
         val taskbarIcon = getDisplayPropertiesIconForCurrentTheme()
@@ -7243,6 +7391,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         val showMyComputerCheckbox = contentView.findViewById<android.widget.CheckBox>(R.id.show_my_computer_checkbox)
         val showShortcutArrowOnIcons = contentView.findViewById<android.widget.CheckBox>(R.id.show_shortcut_arrow)
         val tapToHideIconsCheckbox = contentView.findViewById<android.widget.CheckBox>(R.id.tap_to_hide_icons_checkbox)
+        val tapTaskbarToSearchCheckbox = contentView.findViewById<android.widget.CheckBox>(R.id.tap_taskbar_to_search_checkbox)
         val openUrlsInIeCheckbox = contentView.findViewById<android.widget.CheckBox>(R.id.open_urls_in_ie_checkbox)
         val showAirQualityCheckbox = contentView.findViewById<android.widget.CheckBox>(R.id.show_air_quality_checkbox)
         val airQualityAttribution = contentView.findViewById<TextView>(R.id.air_quality_attribution)
@@ -7505,6 +7654,12 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
             if (isChecked != isShortcutArrowVisible()) {
                 toggleShortcutArrow()
             }
+        }
+
+        // Set up Tap Taskbar To Search checkbox
+        tapTaskbarToSearchCheckbox.isChecked = isTapTaskbarToSearchEnabled()
+        tapTaskbarToSearchCheckbox.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit { putBoolean(KEY_TAP_TASKBAR_TO_SEARCH, isChecked) }
         }
 
         // Set up Tap Desktop To Hide Icons checkbox
@@ -7797,6 +7952,25 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
                 val percent = 50 + progress * 5
                 widgetScaleValue.text = "$percent%"
                 desktopWidgetManager.setWidgetScale(percent / 100f)
+            }
+
+            override fun onStartTrackingTouch(seekBar: android.widget.SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: android.widget.SeekBar?) {}
+        })
+
+        // Set up UI Size slider: 50%..150% in steps of 5. Unlike the sliders above it only takes
+        // effect on OK/Apply, because the density can only change by recreating the activity.
+        val uiScaleSlider = contentView.findViewById<android.widget.SeekBar>(R.id.ui_scale_slider)
+        val uiScaleValue = contentView.findViewById<TextView>(R.id.ui_scale_value)
+        val savedUiScale = UiScale.clamp(prefs.safeGetInt(KEY_UI_SCALE_PERCENT, UiScale.DEFAULT_PERCENT))
+        uiScaleSlider.progress = (savedUiScale - UiScale.MIN_PERCENT) / UiScale.STEP_PERCENT
+        uiScaleValue.text = "$savedUiScale%"
+        var pendingUiScale = savedUiScale
+        uiScaleSlider.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: android.widget.SeekBar?, progress: Int, fromUser: Boolean) {
+                if (!fromUser) return
+                pendingUiScale = UiScale.MIN_PERCENT + progress * UiScale.STEP_PERCENT
+                uiScaleValue.text = "$pendingUiScale%"
             }
 
             override fun onStartTrackingTouch(seekBar: android.widget.SeekBar?) {}
@@ -8146,26 +8320,39 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         }
         recyclerView.adapter = adapter
 
+        // Shows a picked image in the live preview and holds it until OK or Apply.
+        fun previewPickedImage(uri: Uri) {
+            try {
+                val previewPx = (160 * resources.displayMetrics.density).toInt()
+                val bitmap = decodeSampledBitmapFromUri(uri, previewPx, previewPx)
+                if (bitmap != null) {
+                    selectedWallpaper = null
+                    pickedCustomUri = uri
+                    currentFocusX = 0.5f
+                    wallpaperPreview.setImageDrawable(bitmap.toDrawable(resources))
+                    // Custom images support panning/cropping like built-in ones
+                    configurePreviewForCurrent(isMinimized = false)
+                }
+            } catch (e: Exception) {
+                Log.e("MainActivity", "Failed to load picked wallpaper for preview: $uri", e)
+            }
+        }
+
         // Browse button: pick a custom image and show it in the live preview immediately.
         customWallpaperButton.setOnClickListener {
             playClickSound()
-            onWallpaperImagePicked = { uri ->
-                try {
-                    val previewPx = (160 * resources.displayMetrics.density).toInt()
-                    val bitmap = decodeSampledBitmapFromUri(uri, previewPx, previewPx)
-                    if (bitmap != null) {
-                        selectedWallpaper = null
-                        pickedCustomUri = uri
-                        currentFocusX = 0.5f
-                        wallpaperPreview.setImageDrawable(bitmap.toDrawable(resources))
-                        // Custom images support panning/cropping like built-in ones
-                        configurePreviewForCurrent(isMinimized = false)
-                    }
-                } catch (e: Exception) {
-                    Log.e("MainActivity", "Failed to load picked wallpaper for preview: $uri", e)
-                }
-            }
+            onWallpaperImagePicked = { uri -> previewPickedImage(uri) }
             imagePickerLauncher.launch("image/*")
+        }
+
+        // Color button: a solid colour, written out as a small JPG so it goes through the same
+        // path as a picked image - the launcher, the phone's home screen and its lock screen.
+        contentView.findViewById<View>(R.id.color_wallpaper_button).setOnClickListener {
+            playClickSound()
+            showSolidColorPickerDialog(lastSolidWallpaperColor(pickedCustomUri)) { color ->
+                val file = writeSolidColorWallpaper(color)
+                if (file != null) previewPickedImage(Uri.fromFile(file))
+            }
         }
 
         // Set up OK button - apply theme/flavour changes, show target dialog if wallpaper changed, then close
@@ -8232,6 +8419,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
 
             releaseScreensaverPreview()
             floatingWindowManager.removeWindow(windowsDialog)
+            applyUiScaleIfChanged(pendingUiScale)
         }
 
         // Set up Cancel button - close without applying
@@ -8311,6 +8499,8 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
                 // Update current wallpaper path after applying
                 selectedWallpaper = null
             }
+
+            applyUiScaleIfChanged(pendingUiScale)
         }
 
         // Show as floating window
@@ -8337,6 +8527,123 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         }, 100) // Small delay to ensure window is fully rendered
     }
 
+    /**
+     * The Color dialog: Windows' 48 basic colours, plus a hex field for any other.
+     * [onPicked] gets an opaque ARGB colour when OK is pressed.
+     */
+    private fun showSolidColorPickerDialog(initialColor: Int, onPicked: (Int) -> Unit) {
+        val theme = themeManager.getSelectedTheme()
+        val themedContext = ContextThemeWrapper(this, themeManager.getThemeStyleRes(theme))
+        val windowsDialog = WindowsDialog(themedContext, initialTheme = theme)
+        windowsDialog.setTitle("Color")
+        windowsDialog.setWindowSizeToContent()
+        windowsDialog.setTaskbarIcon(getDisplayPropertiesIconForCurrentTheme())
+
+        val contentView = LayoutInflater.from(themedContext).inflate(R.layout.color_picker_content, null)
+        (contentView as? WinLayout)?.applySkin(WinSkin.of(theme))
+        windowsDialog.setContentView(contentView)
+
+        val grid = contentView.findViewById<WinLayout>(R.id.color_grid)
+        val preview = contentView.findViewById<rocks.gorjan.gokixp.winui.dialog.WinColorSwatch>(R.id.color_preview)
+        val hexInput = contentView.findViewById<EditText>(R.id.color_hex_input)
+
+        var current = initialColor or 0xFF000000.toInt()
+        val swatches = mutableListOf<rocks.gorjan.gokixp.winui.dialog.WinColorSwatch>()
+        var updatingHex = false
+
+        fun select(color: Int, fromHex: Boolean = false) {
+            current = color or 0xFF000000.toInt()
+            preview.color = current
+            swatches.forEach { it.isSelected = it.color == current }
+            if (!fromHex) {
+                updatingHex = true
+                hexInput.setText(String.format("#%06X", current and 0xFFFFFF))
+                hexInput.setSelection(hexInput.text.length)
+                updatingHex = false
+            }
+        }
+
+        BASIC_COLORS.forEachIndexed { i, rgb ->
+            val swatch = rocks.gorjan.gokixp.winui.dialog.WinColorSwatch(themedContext)
+            swatch.color = rgb or 0xFF000000.toInt()
+            swatch.layoutParams = WinLayout.LayoutParams(0, 0).apply {
+                winX = (i % 8) * 26
+                winY = (i / 8) * 20
+                winW = 24
+                winH = 20
+            }
+            swatch.setOnClickListener {
+                playClickSound()
+                select(swatch.color)
+            }
+            swatches += swatch
+            grid.addView(swatch)
+        }
+
+        hexInput.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {
+                if (updatingHex) return
+                val hex = s?.toString()?.trim()?.removePrefix("#") ?: return
+                if (hex.length == 6 && hex.all { it.isDigit() || it.uppercaseChar() in 'A'..'F' }) {
+                    select(hex.toInt(16), fromHex = true)
+                }
+            }
+        })
+
+        select(current)
+
+        contentView.findViewById<View>(R.id.color_ok_button).setOnClickListener {
+            playClickSound()
+            floatingWindowManager.removeWindow(windowsDialog)
+            onPicked(current)
+        }
+        contentView.findViewById<View>(R.id.color_cancel_button).setOnClickListener {
+            playClickSound()
+            floatingWindowManager.removeWindow(windowsDialog)
+        }
+
+        windowsDialog.setContextMenuView(contextMenu)
+        floatingWindowManager.showWindow(windowsDialog)
+    }
+
+    /**
+     * Writes [color] out as a screen-sized JPG under files/solid_wallpapers, one file per colour,
+     * so it can be handed around as an image like any picked from the gallery.
+     */
+    private fun writeSolidColorWallpaper(color: Int): java.io.File? {
+        return try {
+            val dir = java.io.File(filesDir, SOLID_WALLPAPER_DIR).apply { mkdirs() }
+            val file = java.io.File(dir, String.format("solid_%06X.jpg", color and 0xFFFFFF))
+            if (!file.exists()) {
+                val metrics = resources.displayMetrics
+                val w = minOf(metrics.widthPixels, metrics.heightPixels).coerceIn(1, 1440)
+                val h = maxOf(metrics.widthPixels, metrics.heightPixels).coerceIn(1, 3200)
+                val bitmap = createBitmap(w, h, Bitmap.Config.RGB_565)
+                bitmap.eraseColor(color or 0xFF000000.toInt())
+                val tmp = java.io.File(dir, file.name + ".tmp")
+                tmp.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+                bitmap.recycle()
+                if (!tmp.renameTo(file)) throw java.io.IOException("Could not move $tmp to $file")
+            }
+            file
+        } catch (e: Exception) {
+            Log.e("MainActivity", "Failed to write solid colour wallpaper", e)
+            null
+        }
+    }
+
+    /** The colour of the solid wallpaper in play (just picked, or saved for this theme), if any. */
+    private fun lastSolidWallpaperColor(pending: Uri?): Int {
+        val uri = pending ?: getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+            .getString(getCurrentThemeWallpaperKeys().second, null)?.toUri()
+        val name = uri?.takeIf { it.scheme == "file" }?.lastPathSegment
+        val hex = name?.removePrefix("solid_")?.removeSuffix(".jpg")
+        return hex?.takeIf { name.startsWith("solid_") && it.length == 6 }?.toIntOrNull(16)
+            ?: 0x008080 // the Windows desktop teal
+    }
+
     private fun showWallpaperTargetDialog(
         wallpaperItem: WallpaperItem? = null,
         uri: Uri? = null,
@@ -8346,27 +8653,20 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         val windowsDialog = createThemedWindowsDialog()
         windowsDialog.setTitle("Применить обои к")
 
-        // Get current theme for button styling
-        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-        val selectedTheme = prefs.getString("selected_theme", "Windows XP") ?: "Windows XP"
+        windowsDialog.setWindowSizeToContent()
 
-        // Create content view from XML layout
+        // Create content view from XML layout, dressed in the current shell's skin
+        val theme = themeManager.getSelectedTheme()
         val contentView = layoutInflater.inflate(R.layout.wallpaper_target_dialog_content, null)
+        (contentView as? WinLayout)?.applySkin(WinSkin.of(theme))
+        if (theme is AppTheme.Windows31) dressWin31Controls(contentView)
         windowsDialog.setContentView(contentView)
 
         // Get references to UI elements
         val launcherCheckbox = contentView.findViewById<android.widget.CheckBox>(R.id.launcher_checkbox)
         val homeScreenCheckbox = contentView.findViewById<android.widget.CheckBox>(R.id.home_screen_checkbox)
         val lockScreenCheckbox = contentView.findViewById<android.widget.CheckBox>(R.id.lock_screen_checkbox)
-        val applyButton = contentView.findViewById<TextView>(R.id.apply_button)
-
-        // Set button background based on theme
-        val buttonBackground = if (AppTheme.fromString(selectedTheme).isClassic) {
-            R.drawable.win98_start_menu_border
-        } else {
-            R.drawable.button_xp_background
-        }
-        applyButton.setBackgroundResource(buttonBackground)
+        val applyButton = contentView.findViewById<View>(R.id.apply_button)
 
         // Apply theme fonts to the entire dialog content
         applyThemeFontsToDialog(contentView)
@@ -8374,7 +8674,6 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         // Apply button click handler
         applyButton.setOnClickListener {
             playClickSound()
-            setCursorBusy()
 
             if (launcherCheckbox.isChecked) {
                 if (wallpaperItem != null) {
@@ -8384,16 +8683,27 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
                 }
             }
 
-            if (homeScreenCheckbox.isChecked || lockScreenCheckbox.isChecked) {
-                if (wallpaperItem != null) {
-                    applyWallpaperToDevice(wallpaperItem, homeScreenCheckbox.isChecked, lockScreenCheckbox.isChecked)
-                } else if (drawable != null) {
-                    applyWallpaperToDeviceFromDrawable(drawable, homeScreenCheckbox.isChecked, lockScreenCheckbox.isChecked)
-                }
-            }
-
+            val setHome = homeScreenCheckbox.isChecked
+            val setLock = lockScreenCheckbox.isChecked
             floatingWindowManager.removeWindow(windowsDialog)
-            setCursorNormal()
+
+            // The phone's own wallpapers take WallpaperManager seconds to write and crop, so
+            // that goes off the main thread, with the hourglass up until it is done.
+            if (setHome || setLock) {
+                holdBusyCursor()
+                lifecycleScope.launch {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        if (wallpaperItem != null) {
+                            applyWallpaperToDevice(wallpaperItem, setHome, setLock)
+                        } else if (drawable != null) {
+                            applyWallpaperToDeviceFromDrawable(drawable, setHome, setLock)
+                        }
+                    }
+                    releaseBusyCursor()
+                }
+            } else {
+                setCursorNormal()
+            }
         }
 
         // Set close listener to restore cursor if dialog is closed without applying
@@ -8719,6 +9029,52 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
             autoSyncHandler.removeCallbacks(it)
             autoSyncRunnable = null
         }
+    }
+
+    private fun commandPromptEra(): DosEra = when (themeManager.getSelectedTheme()) {
+        AppTheme.Windows31 -> DosEra.DOS31
+        AppTheme.WindowsClassic -> DosEra.WIN98
+        AppTheme.WindowsXP -> DosEra.XP
+        AppTheme.WindowsVista -> DosEra.VISTA
+        AppTheme.Windows7 -> DosEra.WIN7
+    }
+
+    private fun showCommandPromptDialog() {
+        // C: is the shared storage, the same one My Computer shows, so it needs the same permission
+        if (!hasStoragePermission()) {
+            requestStoragePermission()
+            return
+        }
+        val era = commandPromptEra()
+        val windowsDialog = createThemedWindowsDialog()
+        windowsDialog.windowIdentifier = "system.command_prompt"
+        windowsDialog.setTitle(era.windowTitle)
+        windowsDialog.setTaskbarIcon(themeManager.getCommandPromptIcon())
+
+        val programs = runnablePrograms()
+        val app = try {
+            CommandPromptApp(
+                context = this,
+                era = era,
+                root = android.os.Environment.getExternalStorageDirectory(),
+                programs = programs,
+                launch = { packageName -> runOnUiThread { launchSystemApp(packageName) } },
+                onCloseWindow = { windowsDialog.closeWindow() }
+            )
+        } catch (e: java.io.IOException) {
+            // The storage can be unmounted or encrypted even though the permission is there
+            showDialogBox(rocks.gorjan.gokixp.apps.dialogbox.DialogType.ERROR, "C:\\ is not accessible")
+            return
+        } catch (e: SecurityException) {
+            showDialogBox(rocks.gorjan.gokixp.apps.dialogbox.DialogType.ERROR, "C:\\ is not accessible")
+            return
+        }
+        windowsDialog.setContentView(app.setupApp())
+        windowsDialog.setMaximizable(true)
+        windowsDialog.setWindowSizePercentage(90f, 50f)
+        windowsDialog.setOnCloseListener { app.cleanup() }
+        windowsDialog.setContextMenuView(contextMenu)
+        floatingWindowManager.showWindow(windowsDialog)
     }
 
     private fun showNotepadDialog() {
@@ -9606,28 +9962,6 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
                     checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
                 }
             },
-            canRequestPermissions = {
-                // Check if we should show rationale (if user denied before) or can request
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    shouldShowRequestPermissionRationale(android.Manifest.permission.READ_MEDIA_VIDEO)
-                } else {
-                    shouldShowRequestPermissionRationale(android.Manifest.permission.READ_EXTERNAL_STORAGE)
-                }
-            },
-            onShowPermissionNotification = {
-                // Show notification that opens app settings when tapped
-                showNotification(
-                    title = "Permission Missing",
-                    description = "Windows Media Player needs the storage permission, tap here to grant it.",
-                    onTap = {
-                        // Open app settings
-                        val intent = android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                            data = android.net.Uri.fromParts("package", packageName, null)
-                        }
-                        startActivity(intent)
-                    }
-                )
-            },
             fileToPlay = fileToPlay
         )
 
@@ -9637,27 +9971,30 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         // Setup the app
         wmpApp.setupApp(contentView)
 
-        windowsDialog.setContentView(contentView)
-
-        // Disable state persistence - WMP has fixed size per theme
+        // Disable state persistence - WMP opens at its own size in every theme
         windowsDialog.setSaveState(false)
 
         // Set window size based on theme
-        when {
-            themeManager.isClassicTheme() -> {
-                windowsDialog.setWindowSize(286, 412)
-            }
-            themeManager.isXPTheme() -> {
-                windowsDialog.setWindowSize(384, 262)
-            }
-            themeManager.isAeroTheme() -> {
-                windowsDialog.setWindowSize(384, 284)
-            }
-            else -> {
-                // Fallback to XP size
-                windowsDialog.setWindowSize(384, 262)
-            }
+        // Each size is program_wmp_*'s fixed size plus that theme's chrome, so the screenshot
+        // isn't shrunk out from under the controls laid over it. 3.1 shares the 98 layout but
+        // has a thicker frame (5dp all round, 19dp caption) than 98's (2dp, 18dp caption).
+        // It is also the smallest size, except on a screen narrower than that (see WmpLayout).
+        val (normalWidthDp, normalHeightDp) = when {
+            themeManager.isWin31Theme() -> 292 to 421
+            themeManager.isClassicTheme() -> 286 to 414
+            themeManager.isAeroTheme() -> 384 to 284
+            else -> 384 to 262
         }
+        // setWindowSize adds Windows 7's thicker frame by itself, the rest has to include it.
+        val isWindows7 = themeManager.getSelectedTheme() is AppTheme.Windows7
+        val extraWidthDp = if (isWindows7) 8 else 0
+        val extraHeightDp = if (isWindows7) 6 else 0
+        val widthDp = minOf(normalWidthDp, resources.configuration.screenWidthDp - extraWidthDp)
+        val heightDp = normalHeightDp * widthDp / normalWidthDp
+        windowsDialog.setMinimumWindowSize(widthDp + extraWidthDp, heightDp + extraHeightDp)
+        windowsDialog.setContentView(contentView)
+        windowsDialog.setWindowSize(widthDp, heightDp)
+        windowsDialog.setMaximizable(true)
 
         // Set up window control handlers
         windowsDialog.setOnMinimizeListener {
@@ -10623,8 +10960,9 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
 
                 val drawable = bitmap.toDrawable(resources)
 
-                // Take persistent URI permission to survive app updates
-                try {
+                // Take persistent URI permission to survive app updates. A solid colour is
+                // our own file:// and has none to take.
+                if (uri.scheme == android.content.ContentResolver.SCHEME_CONTENT) try {
                     contentResolver.takePersistableUriPermission(
                         uri,
                         Intent.FLAG_GRANT_READ_URI_PERMISSION
@@ -10781,7 +11119,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
                 val taskbarEmptySpace = taskbarContainer.findViewById<View>(R.id.taskbar_empty_space)
                 taskbarEmptySpace?.setOnClickListener {
                     Log.d("MainActivity", "Taskbar empty space clicked!")
-                    launchWebSearch()
+                    if (isTapTaskbarToSearchEnabled()) launchWebSearch()
                 }
             } catch (e: Exception) {
                 Log.w("MainActivity", "Failed to set up taskbar empty space click handler: ${e.message}")
@@ -10792,9 +11130,9 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         val dateContainer = findViewById<LinearLayout>(R.id.date_container)
         dateContainer.setOnClickListener { openCalendarApp() }
 
-        clockTime.setOnClickListener { openClockApp() }
-        // On 3.1 the clock is a minimized icon, so tapping its picture should open it too
-        findViewById<View>(R.id.win31_clock_icon)?.setOnClickListener { openClockApp() }
+        clockTime.setOnClickListener { openDefaultClockApp() }
+        // On 3.1 the clock is a minimized icon, so tapping its picture should open the clock too
+        findViewById<View>(R.id.win31_clock_icon)?.setOnClickListener { openDefaultClockApp() }
 
         // Long press to toggle clock format (24-hour <-> 12-hour)
         clockTime.setOnLongClickListener {
@@ -11538,7 +11876,8 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
         val json = prefs.getString(KEY_DESKTOP_ICONS, null) ?: return
 
-        // Icons taken out of a folder below, which need a free slot rather than their old one
+        // Icons taken out of a folder below or new to this UI size, which need a free slot
+        // rather than their old one
         val unfiledIds = mutableSetOf<String>()
 
         try {
@@ -11556,6 +11895,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
                 val y = (iconData["y"] as Double).toFloat()
                 val id = iconData["id"] as String
                 val savedParentFolderId = iconData["parentFolderId"] as? String
+                if (iconData[DesktopArrangement.NEEDS_CELL] == true) unfiledIds.add(id)
                 val typeStr = iconData["type"] as? String
                 val targetUrl = iconData["targetUrl"] as? String
 
@@ -11946,6 +12286,18 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
             },
             getSystemAppsList = {
                 getSystemAppsList().map { Pair(it.exeName, it.packageName) }
+            },
+            getFolderIcon = { dir, loadIfMissing ->
+                getExplorerFolderIcon(dir, loadIfMissing)
+            },
+            onChangeFolderIcon = { dir, onChanged ->
+                showExplorerFolderIconDialog(dir, onChanged)
+            },
+            onFolderMoved = { from, to ->
+                moveExplorerFolderIcons(from, to)
+            },
+            onFolderDeleted = { dir ->
+                dropExplorerFolderIcons(dir)
             }
         )
 
@@ -13576,6 +13928,9 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
             desktopDestroyer?.onBackPressed() == true -> {
                 Log.d("MainActivity", "Back pressed (legacy): handled by Desktop Destroyer")
             }
+            wmpAppInstance?.onBackPressed() == true -> {
+                Log.d("MainActivity", "Back pressed: Media Player left the full screen")
+            }
             isStartMenuVisible -> {
                 // If start menu is open, close it
                 Log.d("MainActivity", "Back pressed: closing start menu")
@@ -13700,6 +14055,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         // Update permission error visibility when returning from settings
         updateEmailPermissionError?.invoke()
         updateNotificationDotsPermissionError?.invoke()
+        wmpAppInstance?.loadVideosIfPermitted()
 
         // Last, because it covers everything above it: the launcher cannot be used while
         // it is the phone's phone or messaging app, which no program here can answer. Here
@@ -14776,10 +15132,20 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
                 Log.d("WMP", "Video permission granted")
 
                 // Load videos if WMP is open
-                wmpAppInstance?.loadVideos()
+                wmpAppInstance?.loadVideosIfPermitted()
             } else {
                 Log.d("WMP", "Video permission denied")
-                showNotification("Permission Needed", "Storage permission required to access video files")
+                // Once Android has stopped showing its dialog, only the settings page can grant it
+                showNotification(
+                    title = "Permission Missing",
+                    description = "Windows Media Player needs the storage permission, tap here to grant it.",
+                    onTap = {
+                        startActivity(
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                                .setData(Uri.fromParts("package", packageName, null))
+                        )
+                    }
+                )
             }
 
             NOTIFICATION_PERMISSION_REQUEST_CODE -> if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
@@ -15815,12 +16181,92 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         applyTaskbarHeightOffset(offset)
     }
 
+    // Stored only when it differs from what is running, then recreates so attachBaseContext applies it
+    private fun applyUiScaleIfChanged(percent: Int) {
+        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        val newPercent = UiScale.clamp(percent)
+        val oldPercent = UiScale.clamp(prefs.safeGetInt(KEY_UI_SCALE_PERCENT, UiScale.DEFAULT_PERCENT))
+        if (newPercent == oldPercent) return
+        val icons = prefs.getString(KEY_DESKTOP_ICONS, null)
+        val remembered = prefs.getString(KEY_DESKTOP_ICONS_AT_SIZE + newPercent, null)
+        prefs.edit {
+            putInt(KEY_UI_SCALE_PERCENT, newPercent)
+            if (icons != null) {
+                putString(KEY_DESKTOP_ICONS_AT_SIZE + oldPercent, icons)
+                if (remembered != null) putString(KEY_DESKTOP_ICONS, DesktopArrangement.restore(icons, remembered))
+            }
+            // Remembered window sizes are in pixels and would crop windows drawn at the new size
+            remove("window_states")
+        }
+        recreate()
+    }
+
+    /** How far the Start menu is shrunk to stay on the screen; 1 when it fits. See [keepStartMenuOnScreen]. */
+    private var startMenuShrink = 1f
+
+    /**
+     * The start menus are drawn at fixed sizes that just about fill a phone, so a larger UI size
+     * would push them off the screen. Their container is laid out as if the screen were that much
+     * larger and then scaled back down, which keeps every menu's proportions.
+     */
+    private fun keepStartMenuOnScreen() {
+        val enlargement = UiScale.enlargement(this)
+        if (enlargement <= 1f) return
+        val container = findViewById<View>(R.id.start_menu_container)
+        val screen = container.parent as View
+        container.addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
+            view.pivotX = 0f
+            view.pivotY = view.height.toFloat()
+        }
+        screen.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+            if (right - left == oldRight - oldLeft && bottom - top == oldBottom - oldTop) return@addOnLayoutChangeListener
+            screen.post {
+                val density = resources.displayMetrics.density
+                startMenuShrink = maxOf(
+                    START_MENU_WIDTH_DP * density / screen.width,
+                    START_MENU_HEIGHT_DP * density / screen.height
+                ).coerceIn(1f, enlargement)
+                container.scaleX = 1 / startMenuShrink
+                container.scaleY = 1 / startMenuShrink
+                // With the keyboard up the menu's height comes from the room above it, which a
+                // rotation changes as well
+                if (isKeyboardOpen && isStartMenuVisible) adjustStartMenuForKeyboard()
+                applyStartMenuShrink()
+            }
+        }
+    }
+
+    /**
+     * Sets the margins that make the Start menu's container [startMenuShrink] times as large as
+     * the room it has. They depend on the screen's size, so they are worked out here every time
+     * and never taken from a copy of the layout params, which can be from before a rotation.
+     */
+    private fun applyStartMenuShrink() {
+        if (UiScale.enlargement(this) <= 1f) return
+        val container = findViewById<View>(R.id.start_menu_container)
+        val screen = container.parent as View
+        container.updateLayoutParams<RelativeLayout.LayoutParams> {
+            rightMargin = -(screen.width * (startMenuShrink - 1)).toInt()
+            // While the keyboard is up adjustStartMenuForKeyboard owns the height and the top margin
+            if (!isKeyboardOpen) topMargin = -((screen.height - bottomMargin) * (startMenuShrink - 1)).toInt()
+        }
+    }
+
     override fun attachBaseContext(newBase: Context) {
         val prefs = newBase.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
         val selectedTheme = prefs.getString("selected_theme", "Windows XP") ?: "Windows XP"
         val shouldScaleFont = selectedTheme == "Windows Classic" || selectedTheme == "Windows 3.1"
-        if(shouldScaleFont) {
+        val uiScale = UiScale.clamp(prefs.safeGetInt(KEY_UI_SCALE_PERCENT, UiScale.DEFAULT_PERCENT))
+        if (uiScale != UiScale.DEFAULT_PERCENT) {
+            // Only the fields that change: a copy of the whole configuration would freeze the
+            // orientation and size, which the activity handles itself through configChanges.
+            // newBase is the device's own configuration, so repeated recreates never compound.
+            val config = Configuration()
+            config.fontScale = if (shouldScaleFont) 1.05f else 0f // 0 = keep the system setting
+            config.densityDpi = UiScale.densityDpi(newBase.resources.configuration.densityDpi, uiScale)
+            super.attachBaseContext(newBase.createConfigurationContext(config))
+        } else if(shouldScaleFont) {
             val config = Configuration(newBase.resources.configuration)
             config.fontScale = 1.05f // +20%
             val ctx = newBase.createConfigurationContext(config)
@@ -16211,13 +16657,41 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         cursorEffect.bringToFront()
 
 
-        // Only start hide timer when not moving (i.e., on touch up)
-        if (!isMoving) {
+        // Only start hide timer when not moving (i.e., on touch up), and not while the
+        // hourglass is up for work still going on
+        if (!isMoving && !busyCursorHeld) {
             cursorRunnable = Runnable {
                 cursorEffect.visibility = View.GONE
             }
             cursorHandler.postDelayed(cursorRunnable!!, 2000)
         }
+    }
+
+    /** Set while [holdBusyCursor] keeps the hourglass on screen. */
+    private var busyCursorHeld = false
+
+    /**
+     * Shows the hourglass where the cursor last was and keeps it there, past the usual hide
+     * after a tap, until [releaseBusyCursor] - for work that takes a while in the background.
+     */
+    private fun holdBusyCursor() {
+        if (!::cursorEffect.isInitialized) return
+        setCursorBusy()
+        if (!isCursorVisible()) return
+        busyCursorHeld = true
+        cursorRunnable?.let { cursorHandler.removeCallbacks(it) }
+        cursorEffect.visibility = View.VISIBLE
+        cursorEffect.bringToFront()
+    }
+
+    /** Puts the pointer back after [holdBusyCursor], and lets it hide as it normally would. */
+    private fun releaseBusyCursor() {
+        if (!::cursorEffect.isInitialized) return
+        busyCursorHeld = false
+        setCursorNormal()
+        cursorRunnable?.let { cursorHandler.removeCallbacks(it) }
+        cursorRunnable = Runnable { cursorEffect.visibility = View.GONE }
+        cursorHandler.postDelayed(cursorRunnable!!, 2000)
     }
 
     // Switch cursor to busy (hourglass) state

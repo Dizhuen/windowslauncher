@@ -49,6 +49,12 @@ class WindowsDialog @JvmOverloads constructor(
 
     // Root overlay (full-screen) and the actual movable window frame inside it
     private lateinit var overlayRoot: FrameLayout
+
+    // With a larger UI size a fixed-size window can outgrow the screen. It is then laid out at
+    // that size and scaled down to fit, so these are the sizes it really takes up.
+    private val enlargement = UiScale.enlargement(context)
+    private val shownWidth get() = (windowFrame.width * windowFrame.scaleX).toInt()
+    private val shownHeight get() = (windowFrame.height * windowFrame.scaleY).toInt()
     private lateinit var windowFrame: LinearLayout
 
     // Title bar + content
@@ -194,6 +200,13 @@ class WindowsDialog @JvmOverloads constructor(
         // Bind overlay and inner window frame
         overlayRoot = findViewById(R.id.dialog_overlay)
         windowFrame = findViewById(R.id.window_frame)
+        windowFrame.addOnLayoutChangeListener { _, left, top, right, bottom, _, _, _, _ ->
+            val fit = UiScale.fit(right - left, bottom - top, overlayRoot.width, overlayRoot.height, enlargement)
+            windowFrame.pivotX = 0f
+            windowFrame.pivotY = 0f
+            windowFrame.scaleX = fit
+            windowFrame.scaleY = fit
+        }
 
         // Re-fit the window whenever the overlay's size actually changes (e.g. a screen rotation),
         // so it can never end up partly off-screen or larger than the available space. Reacting to
@@ -333,8 +346,8 @@ class WindowsDialog @JvmOverloads constructor(
                         // Clamp to overlay bounds. coerceAtLeast(0) guards against the
                         // window being larger than the overlay (e.g. right after a rotation),
                         // which would make max < 0 and crash coerceIn.
-                        val maxX = (overlayRoot.width - windowFrame.width).coerceAtLeast(0)
-                        val maxY = (overlayRoot.height - windowFrame.height).coerceAtLeast(0)
+                        val maxX = (overlayRoot.width - shownWidth).coerceAtLeast(0)
+                        val maxY = (overlayRoot.height - shownHeight).coerceAtLeast(0)
 
                         newX = newX.coerceIn(0f, maxX.toFloat())
                         newY = newY.coerceIn(0f, maxY.toFloat())
@@ -430,8 +443,8 @@ class WindowsDialog @JvmOverloads constructor(
     }
 
     private fun centerWindowFrame() {
-        val w = windowFrame.width
-        val h = windowFrame.height
+        val w = shownWidth
+        val h = shownHeight
         val overlayW = overlayRoot.width
         val overlayH = overlayRoot.height
 
@@ -496,8 +509,9 @@ class WindowsDialog @JvmOverloads constructor(
             else -> windowFrame.height
         }
 
-        val w = naturalW.coerceIn(1, overlayW)
-        val h = naturalH.coerceIn(1, overlayH)
+        val w = naturalW.coerceIn(1, (overlayW * enlargement).toInt())
+        val h = naturalH.coerceIn(1, (overlayH * enlargement).toInt())
+        val fit = UiScale.fit(w, h, overlayW, overlayH, enlargement)
         if (w != windowFrame.width || h != windowFrame.height) {
             windowFrame.updateLayoutParams<FrameLayout.LayoutParams> {
                 width = w
@@ -512,8 +526,8 @@ class WindowsDialog @JvmOverloads constructor(
         }
 
         // Clamp the position so the (resized) window stays fully on-screen.
-        val maxX = (overlayW - w).coerceAtLeast(0)
-        val maxY = (overlayH - h).coerceAtLeast(0)
+        val maxX = (overlayW - (w * fit).toInt()).coerceAtLeast(0)
+        val maxY = (overlayH - (h * fit).toInt()).coerceAtLeast(0)
         val clampedX = windowFrame.x.coerceIn(0f, maxX.toFloat())
         val clampedY = windowFrame.y.coerceIn(0f, maxY.toFloat())
         windowFrame.x = clampedX
@@ -580,6 +594,19 @@ class WindowsDialog @JvmOverloads constructor(
         // Record the sizing intent (fixed dp) so a rotation can re-derive it (see refitToOverlay).
         if (widthDp != null) { naturalWidthDp = widthDp; naturalWidthPercent = null }
         if (heightDp != null) { naturalHeightDp = heightDp; naturalHeightPercent = null }
+    }
+
+    /**
+     * Sizes the window to its content, both ways - for content with a fixed size of its own,
+     * such as a WinLayout dialog, so its controls keep the one standard scale.
+     */
+    fun setWindowSizeToContent() {
+        windowFrame.updateLayoutParams<FrameLayout.LayoutParams> {
+            width = FrameLayout.LayoutParams.WRAP_CONTENT
+            height = FrameLayout.LayoutParams.WRAP_CONTENT
+        }
+        naturalWidthDp = null; naturalWidthPercent = null
+        naturalHeightDp = null; naturalHeightPercent = null
     }
 
     fun setWindowSizePercentage(widthPercent: Float? = null, heightPercent: Float? = null) {
@@ -751,9 +778,12 @@ class WindowsDialog @JvmOverloads constructor(
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     isResizing = false
-                    // Store initial dimensions
-                    initialWidth = windowFrame.width
-                    initialHeight = windowFrame.height
+                    // Store initial dimensions. A window scaled down to fit (see enlargement)
+                    // starts from the size it is shown at: the finger moves in screen pixels,
+                    // and every size from here on fits the overlay, so the window is drawn at
+                    // full scale for the whole drag instead of being re-fitted on each step.
+                    initialWidth = shownWidth
+                    initialHeight = shownHeight
                     resizeInitialTouchX = event.rawX
                     resizeInitialTouchY = event.rawY
                     true
@@ -891,7 +921,7 @@ class WindowsDialog @JvmOverloads constructor(
 
         // Ensure window stays within bounds
         val overlayH = overlayRoot.height
-        val maxY = (overlayH - windowFrame.height).coerceAtLeast(0)
+        val maxY = (overlayH - shownHeight).coerceAtLeast(0)
         val finalY = newY.coerceIn(0f, maxY.toFloat())
         windowFrame.y = finalY
         currentWindowY = finalY
@@ -1064,8 +1094,8 @@ class WindowsDialog @JvmOverloads constructor(
                         // Clamp to overlay bounds. coerceAtLeast(0) guards against the
                         // window being larger than the overlay (e.g. right after a rotation),
                         // which would make max < 0 and crash coerceIn.
-                        val maxX = (overlayRoot.width - windowFrame.width).coerceAtLeast(0)
-                        val maxY = (overlayRoot.height - windowFrame.height).coerceAtLeast(0)
+                        val maxX = (overlayRoot.width - shownWidth).coerceAtLeast(0)
+                        val maxY = (overlayRoot.height - shownHeight).coerceAtLeast(0)
 
                         newX = newX.coerceIn(0f, maxX.toFloat())
                         newY = newY.coerceIn(0f, maxY.toFloat())
@@ -1098,8 +1128,8 @@ class WindowsDialog @JvmOverloads constructor(
                     val y = event.y
                     val frameLeft = windowFrame.x
                     val frameTop = windowFrame.y
-                    val frameRight = frameLeft + windowFrame.width
-                    val frameBottom = frameTop + windowFrame.height
+                    val frameRight = frameLeft + shownWidth
+                    val frameBottom = frameTop + shownHeight
 
                     val isInsideFrame = x >= frameLeft && x <= frameRight && y >= frameTop && y <= frameBottom
 
@@ -1120,8 +1150,8 @@ class WindowsDialog @JvmOverloads constructor(
                 val y = event.y
                 val frameLeft = windowFrame.x
                 val frameTop = windowFrame.y
-                val frameRight = frameLeft + windowFrame.width
-                val frameBottom = frameTop + windowFrame.height
+                val frameRight = frameLeft + shownWidth
+                val frameBottom = frameTop + shownHeight
 
                 val isInsideFrame = x >= frameLeft && x <= frameRight && y >= frameTop && y <= frameBottom
 
@@ -1686,8 +1716,9 @@ class WindowsDialog @JvmOverloads constructor(
                 }
 
                 // Clamp position to valid bounds
-                val maxX = (overlayRoot.width - savedState.width).coerceAtLeast(0)
-                val maxY = (overlayRoot.height - savedState.height).coerceAtLeast(0)
+                val fit = UiScale.fit(savedState.width, savedState.height, overlayRoot.width, overlayRoot.height, enlargement)
+                val maxX = (overlayRoot.width - (savedState.width * fit).toInt()).coerceAtLeast(0)
+                val maxY = (overlayRoot.height - (savedState.height * fit).toInt()).coerceAtLeast(0)
                 val clampedX = savedState.x.coerceIn(0f, maxX.toFloat())
                 val clampedY = savedState.y.coerceIn(0f, maxY.toFloat())
 
