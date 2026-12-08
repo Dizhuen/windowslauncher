@@ -4676,7 +4676,9 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
                         return true
                     } else if (isSwipeUp && isMinimumDistanceY && isMinimumVelocityY) {
                         Log.d("MainActivity", "✅ Swipe up detected, opening start menu with search focus")
-                        showStartMenuWithSearch()
+                        if (!isStartMenuVisible) {
+                            showStartMenu()
+                        }
                         return true
                     } else if (isSwipeRight && isMinimumDistanceX && isMinimumVelocityX) {
                         Log.d("MainActivity", "✅ Swipe right detected")
