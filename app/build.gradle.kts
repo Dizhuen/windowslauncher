@@ -11,7 +11,8 @@ android {
 
         minSdk = 29
         targetSdk = 36
-        versionCode = 32
+        val ciVersionCode = (project.findProperty("ciVersionCode") as? String)?.toIntOrNull()
+        versionCode = maxOf(32, ciVersionCode ?: 32)
         versionName = "2.1.9"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
