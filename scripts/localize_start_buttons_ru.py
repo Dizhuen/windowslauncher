@@ -168,6 +168,29 @@ def localize_xmls() -> None:
             print(f"Localized XML: {path}")
     print(f"Total XML string replacements applied: {total}")
 
+def install_original_xp_pusk_button() -> None:
+    path = "app/src/main/res/drawable/start.png"
+    if not os.path.exists(path):
+        return
+    try:
+        import io
+        import urllib.request
+        from PIL import Image
 
+        url = "https://upload.wikimedia.org/wikipedia/ru/8/8f/Windows_XP_SP3.png"
+        req = urllib.request.Request(url, headers={"User-Agent": "WindowsLauncherRU-Build/1.0"})
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            data = resp.read()
+        xp = Image.open(io.BytesIO(data)).convert("RGBA")
+        _, xh = xp.size
+        orig = Image.open(path).convert("RGBA")
+        real_btn = xp.crop((0, xh - 30, 95, xh)).resize(orig.size, Image.Resampling.LANCZOS)
+        real_btn.putalpha(orig.getchannel("A"))
+        real_btn.save(path, "PNG", optimize=True)
+        print("Installed original Russian Windows XP SP3 'пуск' button into start.png")
+    except Exception as e:
+        print(f"Warning: could not fetch original XP SP3 screenshot: {e}")
+        
 if __name__ == "__main__":
+    install_original_xp_pusk_button()
     localize_xmls()
