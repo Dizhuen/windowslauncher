@@ -4,6 +4,8 @@ on:
   push:
     branches: [ main ]
   workflow_dispatch:
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -66,3 +68,16 @@ jobs:
         with:
           name: WindowsLauncher-RU-signed
           path: app/build/outputs/apk/release/WindowsLauncher-RU-signed.apk
+      - name: Publish to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="latest"
+          APK="app/build/outputs/apk/release/WindowsLauncher-RU-signed.apk"
+          NOTES="Build #${{ github.run_number }} (commit \`${{ github.sha }}\`)"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+            gh release edit "$TAG" --title "Windows Launcher RU (Latest)" --notes "$NOTES" --latest
+            else
+              gh release create "$TAG" "$APK" --title "Windows Launcher RU (Latest)" --notes "$NOTES" --latest
+            fi
