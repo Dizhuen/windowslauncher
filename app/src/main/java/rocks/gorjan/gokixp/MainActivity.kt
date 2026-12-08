@@ -6178,7 +6178,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
     ) {
         // Create Windows-style dialog with correct theme from start
         val windowsDialog = createThemedWindowsDialog()
-        windowsDialog.setTitle("Change Icon")
+        windowsDialog.setTitle("Сменить значок")
 
         // Create and set the content with theme-appropriate layout
         val selectedTheme = themeManager.getSelectedTheme()
@@ -7520,7 +7520,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
 
         // Create Windows-style dialog with themed context and correct theme from start
         val windowsDialog = WindowsDialog(themedContext, initialTheme = currentTheme)
-        windowsDialog.setTitle("Display Properties")
+        windowsDialog.setTitle("Свойства: Экран")
         windowsDialog.setWindowSizeToContent()
 
         // Set theme-appropriate taskbar icon
@@ -7550,12 +7550,12 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         val tabView = contentView.findViewById<WinTabView>(R.id.display_tabs)
         tabView.setTabs(
             listOf(
-                WinTabView.Tab("Background", 74),
-                WinTabView.Tab("Screen Saver", 81),
-                WinTabView.Tab("Appearance", 74),
+                WinTabView.Tab("Фон", 54),
+                WinTabView.Tab("Заставка", 76),
+                WinTabView.Tab("Оформление", 86),
                 WinTabView.Tab("Effects", 49, enabled = false),
                 WinTabView.Tab("Web", 46, enabled = false),
-                WinTabView.Tab("Settings", 57),
+                WinTabView.Tab("Настройки", 76),
             )
         )
         val tabPages = listOf(
@@ -11327,8 +11327,16 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
 
         // Set up start button click
         val startButton = findViewById<ImageView>(R.id.start_button)
+        startButton.setOnTouchListener { v, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> v.animate().scaleX(0.96f).scaleY(0.96f).setDuration(60L).start()
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> v.animate().scaleX(1f).scaleY(1f).setDuration(90L).start()
+            }
+            false
+        }
         startButton.setOnClickListener {
             Log.d("MainActivity", "Start button clicked!")
+            Helpers.performHapticFeedback(this, Helpers.HapticStyle.CLICK)
             playClickSound()
             toggleStartMenu()
         }
@@ -11367,18 +11375,9 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
 
         // Long press to toggle clock format (24-hour <-> 12-hour)
         clockTime.setOnLongClickListener {
-            val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-            val is24Hour = prefs.getBoolean(KEY_CLOCK_24_HOUR, true)
-            val newFormat = !is24Hour
-
-            // Save new format preference
-            prefs.edit { putBoolean(KEY_CLOCK_24_HOUR, newFormat) }
-
-            // Show feedback to user
-            val formatName = if (newFormat) "24-hour" else "12-hour"
-            playClickSound()
-
-            true // Consume the long press event
+           Helpers.performHapticFeedback(this, Helpers.HapticStyle.TICK)
+           showWindowsSystemStatusBalloon()
+           true
         }
 
         // Set up volume icon click - on the padded wrapper where the taskbar has one, since the
@@ -17151,7 +17150,43 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
     private fun Int.dpToPx(): Int {
         return (this * resources.displayMetrics.density).toInt()
     }
+    private fun renderExactScreenWallpaperBitmap(source: android.graphics.Bitmap): android.graphics.Bitmap {
+val (screenW, screenH) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+    val bounds = windowManager.currentWindowMetrics.bounds
+bounds.width() to bounds.height()
+} else {
+val dm = android.util.DisplayMetrics()
+@Suppress("DEPRECATION")
+windowManager.defaultDisplay.getRealMetrics(dm)
+dm.widthPixels to dm.heightPixels
+}
+if (screenW <= 0 || screenH <= 0) return source
 
+val imgW = source.width.toFloat()
+val imgH = source.height.toFloat()
+if (imgW <= 0f || imgH <= 0f) return source
+
+val focusX = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+.getSafeFloat(getCurrentThemeWallpaperFocusXKey(), 0.5f)
+.coerceIn(0f, 1f)
+
+val scale = maxOf(screenW / imgW, screenH / imgH)
+val scaledW = imgW * scale
+val scaledH = imgH * scale
+val translateX = (screenW / 2f - focusX * scaledW).coerceIn(minOf(screenW - scaledW, 0f), 0f)
+val translateY = (screenH - scaledH) / 2f
+
+val out = createBitmap(screenW, screenH)
+val canvas = Canvas(out)
+val matrix = android.graphics.Matrix().apply {
+setScale(scale, scale)
+postTranslate(translateX, translateY)
+}
+val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
+canvas.drawBitmap(source, matrix, paint)
+return out
+    }
+    
     private fun applyWallpaperToDevice(wallpaperItem: WallpaperItem, setHomeScreen: Boolean, setLockScreen: Boolean) {
         try {
             val wallpaperManager = android.app.WallpaperManager.getInstance(this)
@@ -17186,12 +17221,15 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
 
                 // Set wallpaper based on selected options
                 // Android 7.0+ supports separate home and lock screen wallpapers
+                val exactBitmap = renderExactScreenWallpaperBitmap(bitmap)
+                try { wallpaperManager.suggestDesiredDimensions(exactBitmap.width, exactBitmap.height) } catch (_: Exception) {}
+                val cropRect = android.graphics.Rect(0, 0, exactBitmap.width, exactBitmap.height)
                 if (setHomeScreen && setLockScreen) {
-                    wallpaperManager.setBitmap(bitmap, null, true, android.app.WallpaperManager.FLAG_SYSTEM or android.app.WallpaperManager.FLAG_LOCK)
+                    wallpaperManager.setBitmap(exactBitmap, cropRect, true, android.app.WallpaperManager.FLAG_SYSTEM or android.app.WallpaperManager.FLAG_LOCK)
                 } else if (setHomeScreen) {
-                    wallpaperManager.setBitmap(bitmap, null, true, android.app.WallpaperManager.FLAG_SYSTEM)
+                    wallpaperManager.setBitmap(exactBitmap, cropRect, true, android.app.WallpaperManager.FLAG_SYSTEM)
                 } else if (setLockScreen) {
-                    wallpaperManager.setBitmap(bitmap, null, true, android.app.WallpaperManager.FLAG_LOCK)
+                    wallpaperManager.setBitmap(exactBitmap, cropRect, true, android.app.WallpaperManager.FLAG_LOCK)
                 }
 
                 Log.d("MainActivity", "Successfully set device wallpaper: home=$setHomeScreen, lock=$setLockScreen")
@@ -17223,12 +17261,15 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
 
             // Set wallpaper based on selected options
             // Android 7.0+ supports separate home and lock screen wallpapers
+            val exactBitmap = renderExactScreenWallpaperBitmap(bitmap)
+            try { wallpaperManager.suggestDesiredDimensions(exactBitmap.width, exactBitmap.height) } catch (_: Exception) {}
+            val cropRect = android.graphics.Rect(0, 0, exactBitmap.width, exactBitmap.height)
             if (setHomeScreen && setLockScreen) {
-                wallpaperManager.setBitmap(bitmap, null, true, android.app.WallpaperManager.FLAG_SYSTEM or android.app.WallpaperManager.FLAG_LOCK)
+                wallpaperManager.setBitmap(exactBitmap, cropRect, true, android.app.WallpaperManager.FLAG_SYSTEM or android.app.WallpaperManager.FLAG_LOCK)
             } else if (setHomeScreen) {
-                wallpaperManager.setBitmap(bitmap, null, true, android.app.WallpaperManager.FLAG_SYSTEM)
+                wallpaperManager.setBitmap(exactBitmap, cropRect, true, android.app.WallpaperManager.FLAG_SYSTEM)
             } else if (setLockScreen) {
-                wallpaperManager.setBitmap(bitmap, null, true, android.app.WallpaperManager.FLAG_LOCK)
+                wallpaperManager.setBitmap(exactBitmap, cropRect, true, android.app.WallpaperManager.FLAG_LOCK)
             }
 
             Log.d("MainActivity", "Successfully set device wallpaper from drawable: home=$setHomeScreen, lock=$setLockScreen")
