@@ -119,7 +119,7 @@
             app:layout_winY="346"
             app:layout_winW="75"
             app:layout_winH="23"
-            app:winText="Color..." />
+            app:winText="Цвет..." />
 
     </rocks.gorjan.gokixp.winui.dialog.WinLayout>
 
@@ -802,7 +802,7 @@
             style="@style/Win95.CheckBox"
             android:layout_width="wrap_content"
             android:layout_height="20dp"
-            android:text="Tap empty taskbar to search the web"
+            android:text="Поиск в сети по нажатию на панель задач"
             android:textColor="#000000"
             android:fontFamily="@font/micross_block"
             android:textSize="11dp"
@@ -850,7 +850,7 @@
         <!-- ==================== Interface ==================== -->
         <TextView
             style="@style/Win95.SectionHeader"
-            android:text="Interface" />
+            android:text="Интерфейс" />
         <View style="@style/Win95.SectionDivider" />
 
         <LinearLayout
@@ -863,7 +863,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="UI Size:"
+                android:text="Масштаб:"
                 android:textSize="10sp"
                 android:textColor="#000000"
                 android:fontFamily="@font/micross_block"
