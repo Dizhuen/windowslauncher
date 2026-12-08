@@ -1608,26 +1608,18 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
                 val timeFormat = SimpleDateFormat(timeFormatPattern, Locale.getDefault())
                 val time = timeFormat.format(currentDate)
 
-                val monthName = SimpleDateFormat("MMM", Locale.getDefault()).format(currentDate)
-                val ordinalSuffix = getOrdinalSuffix(day)
-
-                // Build "Feb 1st" with superscript ordinal
-                val dayStr = day.toString()
-                val fullText = "$monthName $dayStr$ordinalSuffix"
-                val dateSpan = SpannableStringBuilder(fullText)
-                val ordinalStart = monthName.length + 1 + dayStr.length
-                val ordinalEnd = ordinalStart + ordinalSuffix.length
-                dateSpan.setSpan(SuperscriptSpan(), ordinalStart, ordinalEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                dateSpan.setSpan(RelativeSizeSpan(0.7f), ordinalStart, ordinalEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                val localeRu = Locale("ru", "RU")
+                val dateText = SimpleDateFormat("d MMM", localeRu).format(currentDate)
 
                 // Update separate date and time displays. Windows 7's two-line tray clock
-                // shows a plain short date under the time instead of "Feb 1st".
+                // shows a plain short date under the time.
                 dateDay.text = if (themeManager.isWin7Theme()) {
-                    java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT, Locale.getDefault()).format(currentDate)
+                    SimpleDateFormat("dd.MM.yyyy", localeRu).format(currentDate)
                 } else {
-                    dateSpan
+                    dateText
                 }
                 dateOrdinal.text = ""
+                dateOrdinal.visibility = View.GONE
                 clockTime.text = time
 
                 // Also refresh QuickGlanceWidget default panel to keep date and weather current
