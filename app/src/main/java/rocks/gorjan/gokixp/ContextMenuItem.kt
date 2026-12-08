@@ -54,7 +54,7 @@ data class MenuStepper(
 /** "Pin to Taskbar" / "Unpin from Taskbar", offered only by the Windows 7 superbar. */
 data class TaskbarPinItem(val isPinned: Boolean, val onToggle: () -> Unit) {
     fun toMenuItem() =
-        ContextMenuItem(if (isPinned) "Unpin from Taskbar" else "Pin to Taskbar", isEnabled = true, action = onToggle)
+        ContextMenuItem(if (isPinned) "Открепить от панели задач" else "Закрепить на панели задач", isEnabled = true, action = onToggle)
 }
 
 object ContextMenuItems {
@@ -67,16 +67,16 @@ object ContextMenuItems {
         onAddWidget: () -> Unit
     ): List<ContextMenuItem> {
         return listOf(
-            ContextMenuItem("Arrange Icons By", isEnabled = false, hasSubmenu = true),
-            ContextMenuItem("Refresh", isEnabled = true, action = onRefresh),
+            ContextMenuItem("Упорядочить значки", isEnabled = false, hasSubmenu = true),
+            ContextMenuItem("Обновить", isEnabled = true, action = onRefresh),
             ContextMenuItem("", isEnabled = false), // Divider
-            ContextMenuItem("Paste", isEnabled = false),
-            ContextMenuItem("Paste Shortcut", isEnabled = false),
+            ContextMenuItem("Вставить", isEnabled = false),
+            ContextMenuItem("Вставить ярлык", isEnabled = false),
             ContextMenuItem("", isEnabled = false), // Divider
-            ContextMenuItem("New Folder", isEnabled = true, action = onNewFolder),
-            ContextMenuItem("Add Widget...", isEnabled = true, action = onAddWidget),
+            ContextMenuItem("Создать папку", isEnabled = true, action = onNewFolder),
+            ContextMenuItem("Добавить виджет...", isEnabled = true, action = onAddWidget),
             ContextMenuItem("", isEnabled = false), // Divider
-            ContextMenuItem("Properties", isEnabled = true, action = onChangeWallpaper)
+            ContextMenuItem("Свойства", isEnabled = true, action = onChangeWallpaper)
         )
     }
 
@@ -88,14 +88,14 @@ object ContextMenuItems {
         onRemove: () -> Unit
     ): List<ContextMenuItem> {
         val items = mutableListOf(
-            ContextMenuItem("Move / Resize", isEnabled = true, action = onMoveResize)
+            ContextMenuItem("Переместить / Размер", isEnabled = true, action = onMoveResize)
         )
         if (onConfigure != null) {
-            items.add(ContextMenuItem("Configure...", isEnabled = true, action = onConfigure))
+            items.add(ContextMenuItem("Настроить...", isEnabled = true, action = onConfigure))
         }
-        items.add(ContextMenuItem("Transparency", isEnabled = true, stepper = transparency))
+        items.add(ContextMenuItem("Прозрачность", isEnabled = true, stepper = transparency))
         items.add(ContextMenuItem.separator())
-        items.add(ContextMenuItem("Remove Widget", isEnabled = true, action = onRemove))
+        items.add(ContextMenuItem("Удалить виджет", isEnabled = true, action = onRemove))
         return items
     }
     
@@ -111,32 +111,36 @@ object ContextMenuItems {
         onSetWeatherApp: () -> Unit,
         isSystemApp: Boolean = false,
         isUrlShortcut: Boolean = false,
-        taskbarPin: TaskbarPinItem? = null
+        taskbarPin: TaskbarPinItem? = null,
+        appShortcuts: List<ContextMenuItem> = emptyList()
     ): List<ContextMenuItem> {
         val items = mutableListOf(
-            ContextMenuItem("Open", isEnabled = true, action = onOpen)
-        )
+            ContextMenuItem("Открыть", isEnabled = true, action = onOpen)
+        ) 
+        if (appShortcuts.isNotEmpty()) {
+            items.add(ContextMenuItem("Быстрые действия", isEnabled = true, hasSubmenu = true, submenu = appShortcuts))
+        }
         taskbarPin?.let { items.add(it.toMenuItem()) }
         items.addAll(listOf(
             ContextMenuItem("", isEnabled = false), // Divider
-            ContextMenuItem("Move Icon", isEnabled = true, action = onMoveIcon),
-            ContextMenuItem("Change Icon", isEnabled = true, action = onChangeIcon)
+            ContextMenuItem("Переместить значок", isEnabled = true, action = onMoveIcon),
+            ContextMenuItem("Сменить значок", isEnabled = true, action = onChangeIcon)
         ))
 
         // "Set as Swipe/Weather App" only make sense for launchable apps, not URL shortcuts
         if (!isUrlShortcut) {
-            items.add(ContextMenuItem("Set as Swipe Right App", isEnabled = true, action = onSetSwipeRightApp))
-            items.add(ContextMenuItem("Set as Weather App", isEnabled = true, action = onSetWeatherApp))
+            items.add(ContextMenuItem("Назначить на свайп вправо", isEnabled = true, action = onSetSwipeRightApp))
+            items.add(ContextMenuItem("Назначить приложением погоды", isEnabled = true, action = onSetWeatherApp))
         }
 
         items.add(ContextMenuItem("", isEnabled = false)) // Divider
-        items.add(ContextMenuItem("Delete", isEnabled = true, action = onDelete))
-        items.add(ContextMenuItem("Rename", isEnabled = true, action = onRename))
+        items.add(ContextMenuItem("Удалить", isEnabled = true, action = onDelete))
+        items.add(ContextMenuItem("Переименовать", isEnabled = true, action = onRename))
 
         // Only add Properties for non-system apps (and not URL shortcuts, which have no app info)
         if (!isSystemApp && !isUrlShortcut) {
             items.add(ContextMenuItem("", isEnabled = false)) // Divider
-            items.add(ContextMenuItem("Properties", isEnabled = true, action = onProperties))
+            items.add(ContextMenuItem("Свойства", isEnabled = true, action = onProperties))
         }
 
         return items
@@ -155,28 +159,30 @@ object ContextMenuItems {
         onHideToggle: () -> Unit,
         isHidden: Boolean = false,
         isSystemApp: Boolean = false,
-        taskbarPin: TaskbarPinItem? = null
-    ): List<ContextMenuItem> {
-        val pinText = if (isPinned) "Unpin from Start" else "Pin to Start"
-        val hideText = if (isHidden) "Unhide app" else "Hide app"
-        val items = mutableListOf(
-            ContextMenuItem("Send to Desktop", isEnabled = true, action = onCreateShortcut),
+        taskbarPin: TaskbarPinItem? = null,
+        appShortcuts: List<ContextMenuItem> = emptyList()
+    ): ): List<ContextMenuItem> {
+        val pinText = if (isPinned) "Открепить из меню «Пуск»" else "Закрепить в меню «Пуск»"
+        val hideText = if (isHidden) "Показать приложение" else "Скрыть приложение"
+        val items = mutableListOf(,
+            ContextMenuItem("Отправить на рабочий стол", isEnabled = true, action = onCreateShortcut),
             ContextMenuItem(pinText, isEnabled = true, action = onPinToggle)
         )
+        if (appShortcuts.isNotEmpty()) { items.add(ContextMenuItem("Быстрые действия", isEnabled = true, hasSubmenu = true, submenu = appShortcuts)); items.add(ContextMenuItem.separator()) }
         taskbarPin?.let { items.add(it.toMenuItem()) }
         items.addAll(listOf(
             ContextMenuItem(hideText, isEnabled = true, action = onHideToggle),
             ContextMenuItem("", isEnabled = false), // Divider
-            ContextMenuItem("Set as Swipe Right App", isEnabled = true, action = onSetSwipeRightApp),
-            ContextMenuItem("Set as Weather App", isEnabled = true, action = onSetWeatherApp),
-            ContextMenuItem("Change Icon", isEnabled = true, action = onChangeIcon)
+            ContextMenuItem("Назначить на свайп вправо", isEnabled = true, action = onSetSwipeRightApp),
+            ContextMenuItem("Назначить приложением погоды", isEnabled = true, action = onSetWeatherApp),
+            ContextMenuItem("Сменить значок", isEnabled = true, action = onChangeIcon)
         ))
 
         // Only add Uninstall and Properties for non-system apps
         if (!isSystemApp) {
             items.add(ContextMenuItem("", isEnabled = false)) // Divider
-            items.add(ContextMenuItem("Uninstall", isEnabled = true, action = onUninstall))
-            items.add(ContextMenuItem("Properties", isEnabled = true, action = onProperties))
+            items.add(ContextMenuItem("Удалить программу", isEnabled = true, action = onUninstall))
+            items.add(ContextMenuItem("Свойства", isEnabled = true, action = onProperties))
         }
 
         return items
@@ -218,7 +224,7 @@ object ContextMenuItems {
         onProperties: () -> Unit
     ): List<ContextMenuItem> {
         return listOf(
-            ContextMenuItem("Unpin from Start", isEnabled = true, action = onUnpin),
+            ContextMenuItem("Открепить из меню «Пуск»", isEnabled = true, action = onUnpin),
             ContextMenuItem("", isEnabled = false), // Divider
             ContextMenuItem("Properties", isEnabled = true, action = onProperties)
         )
@@ -279,11 +285,11 @@ object ContextMenuItems {
         onChangeIcon: () -> Unit
     ): List<ContextMenuItem> {
         return listOf(
-            ContextMenuItem("Move Icon", isEnabled = true, action = onMove),
-            ContextMenuItem("Change Icon", isEnabled = true, action = onChangeIcon),
+            ContextMenuItem("Переместить значок", isEnabled = true, action = onMove),
+            ContextMenuItem("Сменить значок", isEnabled = true, action = onChangeIcon),
             ContextMenuItem("", isEnabled = false), // Divider
-            ContextMenuItem("Delete", isEnabled = true, action = onDelete),
-            ContextMenuItem("Rename", isEnabled = true, action = onRename)
+            ContextMenuItem("Удалить", isEnabled = true, action = onDelete),
+            ContextMenuItem("Переименовать", isEnabled = true, action = onRename)
         )
     }
 
@@ -303,12 +309,12 @@ object ContextMenuItems {
             ContextMenuItem("Open", isEnabled = true, action = onOpen),
             ContextMenuItem("", isEnabled = false), // Divider
             ContextMenuItem("Move to Desktop", isEnabled = true, action = onMoveToDesktop),
-            ContextMenuItem("Change Icon", isEnabled = true, action = onChangeIcon),
-            ContextMenuItem("Set as Swipe Right App", isEnabled = true, action = onSetSwipeRightApp),
-            ContextMenuItem("Set as Weather App", isEnabled = true, action = onSetWeatherApp),
+            ContextMenuItem("Сменить значок", isEnabled = true, action = onChangeIcon),
+            ContextMenuItem("Назначить на свайп вправо", isEnabled = true, action = onSetSwipeRightApp),
+            ContextMenuItem("Назначить приложением погоды", isEnabled = true, action = onSetWeatherApp),
             ContextMenuItem("", isEnabled = false), // Divider
-            ContextMenuItem("Delete", isEnabled = true, action = onDelete),
-            ContextMenuItem("Rename", isEnabled = true, action = onRename)
+            ContextMenuItem("Удалить", isEnabled = true, action = onDelete),
+            ContextMenuItem("Переименовать", isEnabled = true, action = onRename)
         )
 
         // Only add Properties for non-system apps
@@ -349,7 +355,7 @@ object ContextMenuItems {
             ContextMenuItem("Open", isEnabled = true, action = onOpen),
             ContextMenuItem("Update All", isEnabled = true, action = onUpdateAll),
             ContextMenuItem("", isEnabled = false), // Divider
-            ContextMenuItem("Move Icon", isEnabled = true, action = onMove),
+            ContextMenuItem("Переместить значок", isEnabled = true, action = onMove),
             ContextMenuItem("Hide My Briefcase", isEnabled = true, action = onHideBriefcase)
         )
     }
@@ -363,7 +369,7 @@ object ContextMenuItems {
         return listOf(
             ContextMenuItem("Open", isEnabled = true, action = onOpen),
             ContextMenuItem("", isEnabled = false), // Divider
-            ContextMenuItem("Move Icon", isEnabled = true, action = onMove),
+            ContextMenuItem("Переместить значок", isEnabled = true, action = onMove),
             ContextMenuItem("Hide My Computer", isEnabled = true, action = onHideMyComputer),
             ContextMenuItem("Properties", isEnabled = true, action = onProperties)
         )
