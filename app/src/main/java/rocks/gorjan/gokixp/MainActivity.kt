@@ -152,6 +152,14 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
     private val lifecycleHandler = Handler(Looper.getMainLooper())
     private var pendingResumeRunnable: Runnable? = null
     private var pendingStartRunnable: Runnable? = null
+    private var desktopMarqueeView: DesktopMarqueeView? = null
+    private var marqueeActive = false
+    private var marqueeArmed = false
+    private var marqueeStartX = 0f
+    private var marqueeStartY = 0f
+    private var marqueeDownTime = 0L
+    private var marqueeLastSelectedCount = 0
+    private val marqueeSelectedViews = mutableSetOf<DesktopIconView>()
     private var originalStartMenuLayoutParams: RelativeLayout.LayoutParams? = null
     // The menu an app-list folder (Accessories) opened, put away with the start menu
     private var startMenuFolderMenu: WinMenuPopup? = null
@@ -1386,6 +1394,11 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
 
         // Set up clock updates
         setupClockUpdates()
+        clockTime.setOnLongClickListener {
+            Helpers.performHapticFeedback(this, Helpers.HapticStyle.TICK)
+            showWindowsSystemStatusBalloon()
+            true
+        }
 
         // Set up update icon click listener
         updateIcon.setOnClickListener {
@@ -1404,8 +1417,20 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
 
         // Set up start button click
         val startButton = findViewById<ImageView>(R.id.start_button)
+        startButton.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    v.animate().scaleX(0.96f).scaleY(0.96f).setDuration(60L).start()
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(90L).start()
+                }
+            }
+            false
+        }
         startButton.setOnClickListener {
             Log.d("MainActivity", "Start button clicked!")
+            Helpers.performHapticFeedback(this, Helpers.HapticStyle.CLICK)
             playClickSound()
             toggleStartMenu()
         }
@@ -4582,6 +4607,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
                 Log.d("MainActivity", "Single tap detected")
                 hideContextMenu()
+                clearMarqueeSelection()
                 if (::desktopWidgetManager.isInitialized && desktopWidgetManager.isEditing()) {
                     // Tapping the wallpaper is how a widget's Move / Resize is finished
                     exitDesktopWidgetEditMode()
@@ -4650,7 +4676,63 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         
         // Set touch listener on the main background
         val mainBackground = findViewById<RelativeLayout>(R.id.main_background)
+        if (desktopMarqueeView == null) {
+            desktopMarqueeView = DesktopMarqueeView(this).apply {
+                applyTheme(themeManager.getSelectedTheme())
+                elevation = 90f
+            }
+            mainBackground.addView(
+                desktopMarqueeView,
+                RelativeLayout.LayoutParams(
+                    RelativeLayout.LayoutParams.MATCH_PARENT,
+                    RelativeLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+        }
+        val touchSlop = android.view.ViewConfiguration.get(this).scaledTouchSlop.toFloat()
         mainBackground.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    marqueeActive = false
+                    marqueeArmed = event.pointerCount == 1 &&
+                        !isStartMenuVisible &&
+                        !(::desktopWidgetManager.isInitialized && desktopWidgetManager.isEditing())
+                    marqueeStartX = event.x
+                    marqueeStartY = event.y
+                    marqueeDownTime = event.downTime
+                    marqueeLastSelectedCount = marqueeSelectedViews.size
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (marqueeArmed && !marqueeActive && event.pointerCount == 1) {
+                        val dx = event.x - marqueeStartX
+                        val dy = event.y - marqueeStartY
+                        val dist = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+                        if (dist > touchSlop) {
+                            if (event.eventTime - marqueeDownTime >= 160L) {
+                                marqueeActive = true
+                                hideContextMenu()
+                                clearMarqueeSelection()
+                                Helpers.performHapticFeedback(this, Helpers.HapticStyle.TICK)
+                            } else {
+                                marqueeArmed = false
+                            }
+                        }
+                    }
+                    if (marqueeActive) {
+                        desktopMarqueeView?.updateSelection(marqueeStartX, marqueeStartY, event.x, event.y)
+                        updateDesktopMarqueeSelection()
+                        return@setOnTouchListener true
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    marqueeArmed = false
+                    if (marqueeActive) {
+                        marqueeActive = false
+                        desktopMarqueeView?.finishSelection()
+                        return@setOnTouchListener true
+                    }
+                }
+            }
             // Check if speech bubble should be dismissed when touching outside
             if (event.action == MotionEvent.ACTION_DOWN && ::speechBubbleView.isInitialized) {
                 if (speechBubbleView.isInInputMode()) {
@@ -5136,7 +5218,79 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         }
     }
 
+    private fun clearMarqueeSelection() {
+        marqueeSelectedViews.forEach { it.setSelected(false) }
+        marqueeSelectedViews.clear()
+        marqueeLastSelectedCount = 0
+    }
+
+    private fun updateDesktopMarqueeSelection() {
+        val marqueeView = desktopMarqueeView ?: return
+        val rect = marqueeView.getSelectionRect()
+        val marqueeLoc = IntArray(2)
+        marqueeView.getLocationOnScreen(marqueeLoc)
+        val screenMarqueeRect = android.graphics.RectF(
+            (rect.left + marqueeLoc[0]).toFloat(),
+            (rect.top + marqueeLoc[1]).toFloat(),
+            (rect.right + marqueeLoc[0]).toFloat(),
+            (rect.bottom + marqueeLoc[1]).toFloat()
+        )
+        val childLoc = IntArray(2)
+        val childRect = android.graphics.RectF()
+        var selectedCount = 0
+        for (i in 0 until desktopContainer.childCount) {
+            val child = desktopContainer.getChildAt(i)
+            if (child is DesktopIconView && child.visibility == View.VISIBLE) {
+                child.getLocationOnScreen(childLoc)
+                childRect.set(
+                    childLoc[0].toFloat(),
+                    childLoc[1].toFloat(),
+                    (childLoc[0] + child.width).toFloat(),
+                    (childLoc[1] + child.height).toFloat()
+                )
+                val hits = android.graphics.RectF.intersects(screenMarqueeRect, childRect)
+                child.setSelected(hits)
+                if (hits) {
+                    marqueeSelectedViews.add(child)
+                    selectedCount++
+                } else {
+                    marqueeSelectedViews.remove(child)
+                }
+            }
+        }
+        if (selectedCount != marqueeLastSelectedCount) {
+            marqueeLastSelectedCount = selectedCount
+            Helpers.performHapticFeedback(this, Helpers.HapticStyle.TICK)
+        }
+    }
+
+    private fun showWindowsSystemStatusBalloon() {
+        val dateStr = java.text.SimpleDateFormat("EEEE, d MMMM yyyy", java.util.Locale("ru", "RU")).format(java.util.Date())
+        val bm = getSystemService(Context.BATTERY_SERVICE) as? android.os.BatteryManager
+        val level = bm?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
+        val charging = bm?.isCharging == true
+        val batteryStr = if (level >= 0) {
+            if (charging) "Зарядка ($level%)" else "Батарея: $level%"
+        } else {
+            if (charging) "Питание от сети" else "Батарея"
+        }
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+        val caps = cm?.activeNetwork?.let { cm.getNetworkCapabilities(it) }
+        val netStr = when {
+            caps == null -> "Нет сети"
+            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi подключён"
+            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "Мобильная сеть"
+            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
+            else -> "Сеть подключена"
+        }
+        showNotification("Состояние системы Windows", "$dateStr\n$batteryStr • $netStr")
+    }
+
     private fun refreshEverything(){
+        Helpers.performHapticFeedback(this, Helpers.HapticStyle.TICK)
+        clearMarqueeSelection()
+        desktopContainer.alpha = 0f
+        desktopContainer.postDelayed({ desktopContainer.alpha = 1f }, 60L)
         refreshDesktopIcons()
         refreshAppListManually()
         refreshWidgetData()
