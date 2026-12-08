@@ -5348,10 +5348,30 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
             }
         }
     }
-
+    private fun buildNativeAppShortcutMenuItems(
+        packageName: String,
+        sourceView: View? = null,
+        closeStartMenu: Boolean = false
+    ): List<ContextMenuItem> {
+        return AppLaunchHelper.getAppShortcuts(this, packageName).map { entry ->
+            ContextMenuItem(
+                title = entry.label,
+                isEnabled = true,
+                icon = entry.icon,
+                action = {
+                    Helpers.performHapticFeedback(this, Helpers.HapticStyle.CLICK)
+                    AppLaunchHelper.launchShortcut(this, entry.shortcut, sourceView)
+                    if (closeStartMenu && isStartMenuVisible) {
+                        hideStartMenu()
+                    }
+                }
+                )
+        }
+    }
+    
     private fun showStartMenuAppContextMenu(appInfo: AppInfo, x: Float, y: Float) {
         Log.d("MainActivity", "showStartMenuAppContextMenu called for ${appInfo.name}")
-        Helpers.performHapticFeedback(this)
+        Helpers.performHapticFeedback(this, Helpers.HapticStyle.HEAVY_CLICK)
         
         // Clear any previously selected icon
         selectedIcon?.setSelected(false)
@@ -5439,7 +5459,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
                     }, 50)
                 },
                 isHidden = isHidden,
-                isSystemApp = isSystemApp
+                isSystemApp = isSystemApp, appShortcuts = buildNativeAppShortcutMenuItems(appInfo.packageName, closeStartMenu = true)
             )
             
             // Show the menu
@@ -5561,7 +5581,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
                 },
                 isSystemApp = isSystemApp,
                 isUrlShortcut = isUrlShortcut,
-                taskbarPin = icon?.takeIf { it.type == IconType.APP }?.let { taskbarPinItemFor(it.packageName) }
+                taskbarPin = icon?.takeIf { it.type == IconType.APP }?.let { taskbarPinItemFor(it.packageName) }, appShortcuts = if (!isUrlShortcut && !isSystemApp && icon != null) buildNativeAppShortcutMenuItems(icon.packageName, sourceView = iconView) else emptyList()
             )
             
             // Show the menu
