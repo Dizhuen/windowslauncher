@@ -196,13 +196,16 @@ def install_original_xp_pusk_button() -> None:
         if not os.path.exists(font_path):
             font_path = "/usr/share/fonts/truetype/dejavu/DejaVuSans-BoldOblique.ttf"
 
-        font = ImageFont.truetype(font_path, 76)
-        text = "пуск"
-        tmp = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-        bbox = ImageDraw.Draw(tmp).textbbox((0, 0), text, font=font)
-        tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
-        tx = 148 + (236 - tw) // 2 - bbox[0]
-        ty = (h - th) // 2 - bbox[1] - 4
+      font = ImageFont.truetype(font_path, 72)
+     text = "пуск"
+    tmp = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    draw_tmp = ImageDraw.Draw(tmp)
+    body_bbox = draw_tmp.textbbox((0, 0), "пск", font=font)
+    body_mid = (body_bbox[1] + body_bbox[3]) / 2.0
+    full_bbox = draw_tmp.textbbox((0, 0), text, font=font)
+    tw = full_bbox[2] - full_bbox[0]
+    tx = int(round(246 - tw / 2.0 - full_bbox[0]))
+    ty = int(round(79.0 - body_mid))
 
         shadow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         ImageDraw.Draw(shadow).text((tx + 3, ty + 3), text, font=font, fill=(18, 62, 12, 195))
