@@ -173,23 +173,49 @@ def install_original_xp_pusk_button() -> None:
     if not os.path.exists(path):
         return
     try:
-        import io
-        import urllib.request
-        from PIL import Image
+        from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
-        url = "https://upload.wikimedia.org/wikipedia/ru/8/8f/Windows_XP_SP3.png"
-        req = urllib.request.Request(url, headers={"User-Agent": "WindowsLauncherRU-Build/1.0"})
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            data = resp.read()
-        xp = Image.open(io.BytesIO(data)).convert("RGBA")
-        _, xh = xp.size
         orig = Image.open(path).convert("RGBA")
-        real_btn = xp.crop((0, xh - 30, 95, xh)).resize(orig.size, Image.Resampling.LANCZOS)
-        real_btn.putalpha(orig.getchannel("A"))
-        real_btn.save(path, "PNG", optimize=True)
-        print("Installed original Russian Windows XP SP3 'пуск' button into start.png")
+        w0, h0 = orig.size
+        px0 = orig.load()
+
+        x0, x1 = 65, 196
+        for y in range(14, h0 - 14):
+            c0 = px0[x0, y]
+            c1 = px0[x1, y]
+            for x in range(x0 + 1, x1):
+                t = (x - x0) / float(x1 - x0)
+                px0[x, y] = tuple(int(round(c0[i] * (1.0 - t) + c1[i] * t)) for i in range(4))
+
+        im = orig.resize((w0 * 2, h0 * 2), Image.Resampling.LANCZOS)
+        w, h = im.size
+
+        font_path = "/usr/share/fonts/truetype/liberation2/LiberationSans-BoldItalic.ttf"
+        if not os.path.exists(font_path):
+            font_path = "/usr/share/fonts/truetype/liberation/LiberationSans-BoldItalic.ttf"
+        if not os.path.exists(font_path):
+            font_path = "/usr/share/fonts/truetype/dejavu/DejaVuSans-BoldOblique.ttf"
+
+        font = ImageFont.truetype(font_path, 76)
+        text = "пуск"
+        tmp = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        bbox = ImageDraw.Draw(tmp).textbbox((0, 0), text, font=font)
+        tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
+        tx = 148 + (236 - tw) // 2 - bbox[0]
+        ty = (h - th) // 2 - bbox[1] - 4
+
+        shadow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        ImageDraw.Draw(shadow).text((tx + 3, ty + 3), text, font=font, fill=(18, 62, 12, 195))
+        shadow = shadow.filter(ImageFilter.GaussianBlur(radius=1.8))
+        im = Image.alpha_composite(im, shadow)
+
+        fg = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        ImageDraw.Draw(fg).text((tx, ty), text, font=font, fill=(255, 255, 255, 255))
+        im = Image.alpha_composite(im, fg)
+        im.save(path, "PNG", optimize=True)
+        print("Rendered crisp 2x glossy Russian XP 'пуск' button matching taskbar highlight")
     except Exception as e:
-        print(f"Warning: could not fetch original XP SP3 screenshot: {e}")
+        print(f"Warning: could not localize XP Start button: {e}")
         
 if __name__ == "__main__":
     install_original_xp_pusk_button()
