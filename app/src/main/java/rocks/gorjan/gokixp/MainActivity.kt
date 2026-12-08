@@ -4431,48 +4431,8 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
     }
 
     fun showStartMenuWithSearch() {
-        if (::startMenu.isInitialized) {
-            startMenu.visibility = View.VISIBLE
-            isStartMenuVisible = true
-            MenuAnimator.show(
-                startMenu, themeManager.getSelectedTheme(), MenuAnimator.Direction.UP, isStartMenu = true,
-            )
-
-            // For Windows Classic theme, make app list visible when opened via swipe up
-            // For Vista, keep showing command list until user starts typing
-            if (themeManager.isClassicTheme()) {
-                val appList98 = findViewById<RelativeLayout>(R.id.start_menu_app_list_98)
-                appList98?.visibility = View.VISIBLE
-                isProgramsMenuExpanded = true
-                commandsAdapter?.setProgramsExpanded(true)
-            } else {
-                val appListWrapper = findViewById<LinearLayout>(R.id.app_list_wrapper)
-                val commandListWrapper = findViewById<LinearLayout>(R.id.command_list_wrapper)
-                val allProgramsText = findViewById<TextView>(R.id.all_programs_text)
-                val allProgramsArrow = findViewById<ImageView>(R.id.all_programs_arrow)
-
-                // Reset state and UI
-                isStartMenuShowingApps = false
-                appListWrapper?.visibility = View.GONE
-                commandListWrapper?.visibility = View.VISIBLE
-                allProgramsText?.text = "All Programs"
-                allProgramsArrow.rotation = 0f
-
-            }
-
-            // Adjust for keyboard if needed
-            adjustStartMenuForKeyboard()
-
-            scrollAppListToTop()
-
-            // Focus search box and show keyboard
-            if (::searchBox.isInitialized) {
-                searchBox.requestFocus()
-                val inputContext =
-                    attributionContext("system")
-                val imm = inputContext.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-                imm.showSoftInput(searchBox, InputMethodManager.SHOW_IMPLICIT)
-            }
+        if (!isStartMenuVisible) {
+            showStartMenu()
         }
     }
 
