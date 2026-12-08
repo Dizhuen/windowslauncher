@@ -21,15 +21,30 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build and Sign Release APK
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          ./gradlew assembleRelease -PciVersionCode=${{ github.run_number }} --no-daemon
 
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)
-          keytool -genkey -v -keystore release.keystore -alias launcher \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -storepass android123 -keypass android123 \
-            -dname "CN=WindowsLauncherRU, OU=Dev, O=Custom, L=Chisinau, S=MD, C=MD"
+
+          if [ -n "$SIGNING_KEYSTORE_BASE64" ] && [ -n "$SIGNING_STORE_PASSWORD" ]; then
+            echo "Using persistent signing keystore from GitHub Secrets"
+            echo "$SIGNING_KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > release.keystore
+            KEY_ALIAS="${SIGNING_KEY_ALIAS:-launcher}"
+            STORE_PASS="$SIGNING_STORE_PASSWORD"
+          else
+            echo "::warning::SIGNING_KEYSTORE_BASE64 secret is not set; falling back to ephemeral keystore"
+            KEY_ALIAS="launcher"
+            STORE_PASS="android123"
+            keytool -genkey -v -keystore release.keystore -alias "$KEY_ALIAS" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$STORE_PASS" -keypass "$STORE_PASS" \
+              -dname "CN=WindowsLauncherRU, OU=Dev, O=Custom, L=Chisinau, S=MD, C=MD"
+          fi
 
           "$BUILD_TOOLS/zipalign" -v -p 4 \
             app/build/outputs/apk/release/app-release-unsigned.apk \
@@ -37,13 +52,14 @@ jobs:
 
           "$BUILD_TOOLS/apksigner" sign \
             --ks release.keystore \
-            --ks-key-alias launcher \
-            --ks-pass pass:android123 \
-            --key-pass pass:android123 \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass "pass:$STORE_PASS" \
+            --key-pass "pass:$STORE_PASS" \
             --out app/build/outputs/apk/release/WindowsLauncher-RU-signed.apk \
             app/build/outputs/apk/release/app-release-aligned.apk
 
           "$BUILD_TOOLS/apksigner" verify app/build/outputs/apk/release/WindowsLauncher-RU-signed.apk
+          rm -f release.keystore
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
