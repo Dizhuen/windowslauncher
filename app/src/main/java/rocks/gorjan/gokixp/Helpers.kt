@@ -6,43 +6,47 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 
-/**
- * Helper functions for common operations throughout the app
- */
 object Helpers {
 
-    /**
-     * Perform a short haptic vibration feedback
-     * @param context The context to get system services from
-     * @param durationMs Duration of vibration in milliseconds (default 50ms)
-     */
+    enum class HapticStyle {
+        CLICK,
+        TICK,
+        HEAVY_CLICK,
+        DOUBLE_CLICK
+    }
+
     fun performHapticFeedback(context: Context, durationMs: Long = 50) {
+        val style = when {
+            durationMs <= 20L -> HapticStyle.TICK
+            durationMs >= 75L -> HapticStyle.HEAVY_CLICK
+            else -> HapticStyle.CLICK
+        }
+        performHapticFeedback(context, style)
+    }
+
+    fun performHapticFeedback(context: Context, style: HapticStyle) {
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                // Android 12+ - Use VibratorManager
+            val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val vibratorManager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
-                val vibrator = vibratorManager?.defaultVibrator
-
-                if (vibrator?.hasVibrator() == true) {
-                    val vibrationEffect = VibrationEffect.createOneShot(durationMs, VibrationEffect.DEFAULT_AMPLITUDE)
-                    vibrator.vibrate(vibrationEffect)
-                }
+                vibratorManager?.defaultVibrator
             } else {
-                // Pre-Android 12 - Use legacy Vibrator
                 @Suppress("DEPRECATION")
-                val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+                context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            }
 
-                if (vibrator?.hasVibrator() == true) {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        // Android 8.0+ - Use VibrationEffect
-                        val vibrationEffect = VibrationEffect.createOneShot(durationMs, VibrationEffect.DEFAULT_AMPLITUDE)
-                        vibrator.vibrate(vibrationEffect)
-                    } else {
-                        // Pre-Android 8.0 - Use deprecated vibrate method
-                        @Suppress("DEPRECATION")
-                        vibrator.vibrate(durationMs)
-                    }
+            if (vibrator?.hasVibrator() != true) return
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val effectId = when (style) {
+                    HapticStyle.CLICK -> VibrationEffect.EFFECT_CLICK
+                    HapticStyle.TICK -> VibrationEffect.EFFECT_TICK
+                    HapticStyle.HEAVY_CLICK -> VibrationEffect.EFFECT_HEAVY_CLICK
+                    HapticStyle.DOUBLE_CLICK -> VibrationEffect.EFFECT_DOUBLE_CLICK
                 }
+                vibrator.vibrate(VibrationEffect.createPredefined(effectId))
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(25L)
             }
         } catch (e: Exception) {
             // Ignore vibration errors - not critical functionality
