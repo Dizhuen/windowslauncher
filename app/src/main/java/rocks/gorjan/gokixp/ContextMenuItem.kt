@@ -160,11 +160,11 @@ object ContextMenuItems {
         isHidden: Boolean = false,
         isSystemApp: Boolean = false,
         taskbarPin: TaskbarPinItem? = null,
-        appShortcuts: List<ContextMenuItem> = emptyList()
-    ): ): List<ContextMenuItem> {
+       appShortcuts: List<ContextMenuItem> = emptyList()
+    ): List<ContextMenuItem> {
         val pinText = if (isPinned) "Открепить из меню «Пуск»" else "Закрепить в меню «Пуск»"
         val hideText = if (isHidden) "Показать приложение" else "Скрыть приложение"
-        val items = mutableListOf(,
+        val items = mutableListOf(
             ContextMenuItem("Отправить на рабочий стол", isEnabled = true, action = onCreateShortcut),
             ContextMenuItem(pinText, isEnabled = true, action = onPinToggle)
         )
