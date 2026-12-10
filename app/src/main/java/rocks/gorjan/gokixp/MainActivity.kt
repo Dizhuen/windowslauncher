@@ -14349,16 +14349,6 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         }, 180)
     }
 
-    override fun onTrimMemory(level: Int) {
-        super.onTrimMemory(level)
-        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
-            try {
-                com.bumptech.glide.Glide.get(this).clearMemory()
-            } catch (_: Exception) {
-            }
-        }
-    }
-
     override fun onStop() {
         super.onStop()
         pendingStartRunnable?.let { lifecycleHandler.removeCallbacks(it) }
