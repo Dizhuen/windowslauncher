@@ -26,7 +26,7 @@ enum class AiProvider(
 ) {
     OPENAI("openai", "ChatGPT (OpenAI)", "agent_ai_key_openai", "ответы от ChatGPT", "agent_ai_model_openai", "gpt-4o-mini", listOf("gpt-4o-mini", "gpt-4o", "gpt-4.1-mini", "gpt-4.1", "gpt-5-mini", "gpt-5", "o4-mini")),
     ANTHROPIC("anthropic", "Claude (Anthropic)", "agent_ai_key_anthropic", "ответы от Claude", "agent_ai_model_anthropic", "claude-sonnet-4-5", listOf("claude-sonnet-4-5", "claude-haiku-4-5", "claude-opus-4-5", "claude-3-7-sonnet-latest", "claude-3-5-haiku-latest")),
-    GEMINI("gemini", "Gemini (Google)", "agent_ai_key_gemini", "ответы от Gemini", "agent_ai_model_gemini", "gemini-2.5-flash", listOf("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro", "gemini-2.0-flash", "gemini-3-flash-preview"));
+    GEMINI("gemini", "Gemini (Google)", "agent_ai_key_gemini", "ответы от Gemini", "agent_ai_model_gemini", "gemini-3.5-flash-lite", listOf("gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.5-flash", "gemini-3.5-pro", "gemini-3.0-flash", "gemini-2.5-flash"));
     companion object {
         val DEFAULT = OPENAI
 
