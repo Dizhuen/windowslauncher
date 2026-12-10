@@ -22,11 +22,11 @@ enum class AiProvider(
     val label: String,
     val keyPref: String,
     // Shown in small print under the question box, where the TTS credit sits otherwise
-    val credit: String
+    val credit: String, val modelPref: String, val defaultModel: String, val presetModels: List<String>
 ) {
-    OPENAI("openai", "ChatGPT (OpenAI)", "agent_ai_key_openai", "ответы от ChatGPT"),
-    ANTHROPIC("anthropic", "Claude (Anthropic)", "agent_ai_key_anthropic", "ответы от Claude"),
-    GEMINI("gemini", "Gemini (Google)", "agent_ai_key_gemini", "ответы от Gemini");
+    OPENAI("openai", "ChatGPT (OpenAI)", "agent_ai_key_openai", "ответы от ChatGPT", "agent_ai_model_openai", "gpt-4o-mini", listOf("gpt-4o-mini", "gpt-4o", "gpt-4.1-mini", "gpt-4.1", "gpt-5-mini", "gpt-5", "o4-mini")),
+    ANTHROPIC("anthropic", "Claude (Anthropic)", "agent_ai_key_anthropic", "ответы от Claude", "agent_ai_model_anthropic", "claude-sonnet-4-5", listOf("claude-sonnet-4-5", "claude-haiku-4-5", "claude-opus-4-5", "claude-3-7-sonnet-latest", "claude-3-5-haiku-latest")),
+    GEMINI("gemini", "Gemini (Google)", "agent_ai_key_gemini", "ответы от Gemini", "agent_ai_model_gemini", "gemini-2.5-flash", listOf("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro", "gemini-2.0-flash", "gemini-3-flash-preview"));
     companion object {
         val DEFAULT = OPENAI
 
@@ -62,7 +62,14 @@ object AgentAiSettings {
     fun setApiKey(context: Context, provider: AiProvider, key: String) {
         prefs(context).edit().putString(provider.keyPref, key.trim()).apply()
     }
-
+    fun model(context: Context, provider: AiProvider): String {
+        val saved = prefs(context).getString(provider.modelPref, "")?.trim() ?: ""
+        return saved.ifEmpty { provider.defaultModel }
+    }
+    fun setModel(context: Context, provider: AiProvider, model: String) {
+        prefs(context).edit().putString(provider.modelPref, model.trim()).apply()
+    }
+    
     /** Whether the currently selected provider has a key to send anything with. */
     fun hasApiKey(context: Context): Boolean = apiKey(context, provider(context)).isNotEmpty()
 
@@ -213,7 +220,7 @@ object AgentAiService {
             onError("Не указан API-ключ для ${provider.label}.")
             return
         }
-
+        val model = AgentAiSettings.model(context, provider)
         // Read on the main thread so the request thread works from a fixed transcript
         val history = AgentAiMemory.history(context, agent)
 
@@ -221,9 +228,9 @@ object AgentAiService {
         Thread {
             try {
                 val reply = when (provider) {
-                    AiProvider.OPENAI -> askOpenAi(apiKey, agent, question, history)
-                    AiProvider.ANTHROPIC -> askAnthropic(apiKey, agent, question, history)
-                    AiProvider.GEMINI -> askGemini(apiKey, agent, question, history)
+                    AiProvider.OPENAI -> askOpenAi(apiKey, model, agent, question, history)
+                    AiProvider.ANTHROPIC -> askAnthropic(apiKey,  model,agent, question, history)
+                    AiProvider.GEMINI -> askGemini(apiKey, model, agent, question, history)
                 }
                 handler.post {
                     if (reply.isBlank()) {
@@ -242,7 +249,7 @@ object AgentAiService {
     }
 
     private fun askOpenAi(
-        apiKey: String,
+        apiKey: String, model: String,
         agent: Agent,
         question: String,
         history: List<AgentAiMemory.Turn>
@@ -252,7 +259,7 @@ object AgentAiService {
         messages += mapOf("role" to ROLE_USER, "content" to question)
 
         val body = JsonObject().apply {
-            addProperty("model", OPENAI_MODEL)
+            addProperty("model", model)
             addProperty("max_tokens", 300)
             add("messages", gson.toJsonTree(messages))
         }
@@ -269,7 +276,7 @@ object AgentAiService {
     }
 
     private fun askAnthropic(
-        apiKey: String,
+        apiKey: String, model: String,
         agent: Agent,
         question: String,
         history: List<AgentAiMemory.Turn>
@@ -278,13 +285,11 @@ object AgentAiService {
             mapOf("role" to ROLE_USER, "content" to question)
 
         val body = JsonObject().apply {
-            addProperty("model", ANTHROPIC_MODEL)
+            addProperty("model", model)
             // Thinking is on by default and shares this budget, so leave it room; low effort
             // keeps a one-liner from being deliberated over
-            addProperty("max_tokens", 4096)
+            addProperty("max_tokens", 512)
             addProperty("system", systemPrompt(agent))
-            add("output_config", JsonObject().apply { addProperty("effort", "low") })
-            addProperty("fallbacks", "default")
             add("messages", gson.toJsonTree(messages))
         }
 
@@ -292,8 +297,7 @@ object AgentAiService {
             url = "https://api.anthropic.com/v1/messages",
             headers = mapOf(
                 "x-api-key" to apiKey,
-                "anthropic-version" to ANTHROPIC_VERSION,
-                "anthropic-beta" to ANTHROPIC_FALLBACK_BETA
+                "anthropic-version" to ANTHROPIC_VERSION
             ),
             body = body
         )
@@ -312,7 +316,7 @@ object AgentAiService {
             ?.trim()
             ?: ""
     }
-    private fun askGemini(apiKey: String, agent: Agent, question: String, history: List<AgentAiMemory.Turn>): String {
+    private fun askGemini(apiKey: String, model: String, agent: Agent, question: String, history: List<AgentAiMemory.Turn>): String {
         val contents = JsonArray().apply {
             history.forEach { turn ->
                 add(JsonObject().apply { addProperty("role", if (turn.role == ROLE_USER) "user" else "model"); add("parts", JsonArray().apply { add(JsonObject().apply { addProperty("text", turn.text) }) }) })
@@ -320,7 +324,7 @@ object AgentAiService {
             add(JsonObject().apply { addProperty("role", "user"); add("parts", JsonArray().apply { add(JsonObject().apply { addProperty("text", question) }) }) })
         }
         val body = JsonObject().apply { add("systemInstruction", JsonObject().apply { add("parts", JsonArray().apply { add(JsonObject().apply { addProperty("text", systemPrompt(agent)) }) }) }); add("contents", contents); add("generationConfig", JsonObject().apply { addProperty("maxOutputTokens", 300) }) }
-        val response = post(url = "https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=$apiKey", headers = emptyMap(), body = body)
+        val response = post(url = "https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=$apiKey", headers = emptyMap(), body = body)
         return response.getAsJsonArray("candidates")?.firstOrNull()?.asJsonObject?.getAsJsonObject("content")?.getAsJsonArray("parts")?.firstOrNull()?.asJsonObject?.get("text")?.asString?.trim() ?: ""
     }
     
