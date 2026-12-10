@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Compatibility ID stubs for removed non-XP layouts so unused code paths compile cleanly -->
+    <item name="bomb_text" type="id" />
+    <item name="dialog_sysmenu_button" type="id" />
+    <item name="fm_icon" type="id" />
+    <item name="fm_name" type="id" />
+    <item name="folder_icon_large" type="id" />
+    <item name="folder_name_large" type="id" />
+    <item name="ie_add_favourites_button" type="id" />
+    <item name="licensed_android" type="id" />
+    <item name="licensed_device" type="id" />
+    <item name="logoff_item" type="id" />
+    <item name="show_desktop" type="id" />
+    <item name="shutdown_item" type="id" />
+    <item name="start_banner_frame" type="id" />
+    <item name="start_menu_app_list_98" type="id" />
+    <item name="tab_name" type="id" />
+    <item name="timer_text" type="id" />
+    <item name="win31_clock_icon" type="id" />
+    <item name="win31_fm_drive_a" type="id" />
+    <item name="win31_fm_drive_c" type="id" />
+    <item name="win31_fm_drive_d" type="id" />
+    <item name="win31_fm_menu_disk" type="id" />
+    <item name="win31_fm_menu_file" type="id" />
+    <item name="win31_fm_menu_help" type="id" />
+    <item name="win31_fm_menu_options" type="id" />
+    <item name="win31_fm_menu_tree" type="id" />
+    <item name="win31_fm_menu_view" type="id" />
+    <item name="win31_fm_menu_window" type="id" />
+    <item name="win31_group_accessories" type="id" />
+    <item name="win31_group_games" type="id" />
+    <item name="win31_group_main" type="id" />
+    <item name="win31_group_startup" type="id" />
+    <item name="win31_pm_menu_file" type="id" />
+    <item name="win31_pm_menu_help" type="id" />
+    <item name="win31_pm_menu_options" type="id" />
+    <item name="win31_pm_menu_window" type="id" />
+    <item name="win31_pm_minimize" type="id" />
+    <item name="win31_pm_sysmenu" type="id" />
+    <item name="win31_progman_label" type="id" />
+    <item name="win7_computer_item" type="id" />
+    <item name="win7_default_programs_item" type="id" />
+    <item name="win7_devices_item" type="id" />
+    <item name="win7_games_item" type="id" />
+    <item name="win7_help_item" type="id" />
+    <item name="win7_music_item" type="id" />
+    <item name="win7_shutdown_options" type="id" />
+</resources>
