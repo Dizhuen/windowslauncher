@@ -1,0 +1,915 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 247b3f3..7fbda7c 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -34,7 +34,7 @@ android {
+     }
+     // Kotlin jvmTarget follows compileOptions.targetCompatibility (AGP built-in Kotlin)
+     buildFeatures {
+-        viewBinding = true
++        viewBinding = false
+     }
+     testOptions {
+         unitTests {
+@@ -50,8 +50,6 @@ dependencies {
+     implementation(libs.androidx.appcompat)
+     implementation(libs.material)
+     implementation(libs.androidx.constraintlayout)
+-    implementation(libs.androidx.navigation.fragment.ktx)
+-    implementation(libs.androidx.navigation.ui.ktx)
+     implementation("androidx.recyclerview:recyclerview:1.3.2")
+     implementation("com.google.code.gson:gson:2.10.1")
+     implementation("com.github.bumptech.glide:glide:4.16.0")
+diff --git a/app/proguard-rules.pro b/app/proguard-rules.pro
+index e39ff8a..f767a67 100644
+--- a/app/proguard-rules.pro
++++ b/app/proguard-rules.pro
+@@ -1,7 +1,25 @@
+-# Keep app package classes, models, custom views, and Gson-serialized fields intact
+--keep class rocks.gorjan.gokixp.** { *; }
++# Surgical R8 rules: allow full shrinking & optimization of app code while preserving Gson models
+ -keepattributes Signature, *Annotation*, EnclosingMethod, InnerClasses
+ 
++# Strip debug/verbose logs in release builds
++-assumenosideeffects class android.util.Log {
++    public static boolean isLoggable(java.lang.String, int);
++    public static int v(...);
++    public static int d(...);
++}
++
++# Gson-serialized models in rocks.gorjan.gokixp
++-keep class rocks.gorjan.gokixp.DesktopIcon { *; }
++-keep class rocks.gorjan.gokixp.widgets.SavedDesktopWidget { *; }
++-keep class rocks.gorjan.gokixp.WindowState { *; }
++-keep class rocks.gorjan.gokixp.agent.AgentAiService$** { *; }
++-keep class rocks.gorjan.gokixp.apps.briefcase.BriefcaseEntry { *; }
++-keep class rocks.gorjan.gokixp.apps.iexplore.InternetExplorerApp$Favourite { *; }
++-keep class rocks.gorjan.gokixp.apps.lights.SnowfallManager$SnowflakeState { *; }
++-keep class rocks.gorjan.gokixp.apps.mm2cars.** { *; }
++-keep class rocks.gorjan.gokixp.apps.notepad.NotepadApp$Note { *; }
++-keep class rocks.gorjan.gokixp.apps.winamp.WinampApp$** { *; }
++
+ # Gson
+ -keep class com.google.gson.** { *; }
+ -keep class com.google.gson.reflect.TypeToken { *; }
+@@ -26,7 +44,7 @@
+ -dontwarn com.tom_roush.pdfbox.**
+ -keep class com.tom_roush.pdfbox.** { *; }
+ 
+-# WebView JS interfaces if any
++# WebView JS interfaces
+ -keepclassmembers class * {
+     @android.webkit.JavascriptInterface <methods>;
+-}
+\ No newline at end of file
++}
+diff --git a/app/src/main/java/rocks/gorjan/gokixp/ContextMenuView.kt b/app/src/main/java/rocks/gorjan/gokixp/ContextMenuView.kt
+index 9f63995..f348161 100644
+--- a/app/src/main/java/rocks/gorjan/gokixp/ContextMenuView.kt
++++ b/app/src/main/java/rocks/gorjan/gokixp/ContextMenuView.kt
+@@ -263,13 +263,6 @@ class ContextMenuView @JvmOverloads constructor(
+ 
+                 // Apply theme-appropriate font
+                 MainActivity.getInstance()?.applyThemeFontToTextView(textView)
+-                if (isWin31()) {
+-                    // 3.1 set its menus in the System font, one font pixel to the dp
+-                    textView.typeface = androidx.core.content.res.ResourcesCompat.getFont(context, R.font.w31_system)
+-                    textView.textSize = 16f
+-                    textView.includeFontPadding = false
+-                    textView.isSingleLine = true
+-                }
+                 if (item.isEnabled) {
+                     textView.setTextColor(context.getColorStateList(R.color.context_menu_text_selector))
+                 } else {
+diff --git a/app/src/main/java/rocks/gorjan/gokixp/WindowsDialog.kt b/app/src/main/java/rocks/gorjan/gokixp/WindowsDialog.kt
+index c67cfad..f5bae2e 100644
+--- a/app/src/main/java/rocks/gorjan/gokixp/WindowsDialog.kt
++++ b/app/src/main/java/rocks/gorjan/gokixp/WindowsDialog.kt
+@@ -221,7 +221,6 @@ class WindowsDialog @JvmOverloads constructor(
+         maximizeButton = findViewById(R.id.dialog_maximize_button)
+         contentArea = findViewById(R.id.dialog_content_area)
+         windowIcon = findViewById(R.id.dialog_window_icon)
+-        setupWin31ControlMenuBox()
+ 
+         // Get border frame only for Windows XP theme
+         if (currentTheme is AppTheme.WindowsXP || currentTheme.isAero) {
+@@ -1245,12 +1244,8 @@ class WindowsDialog @JvmOverloads constructor(
+             true
+         }
+ 
+-        // On the Windows 7 superbar a pinned program's window takes its pin's place.
+         val button = taskbarButton ?: return
+-        val pins = (resolveActivity(context) as? MainActivity)?.win7TaskbarPins
+-        if (pins == null || !pins.adoptWindowButton(windowIdentifier, button)) {
+-            taskbarContainer?.addView(button)
+-        }
++        taskbarContainer?.addView(button)
+         button.isActivated = isInFocus() && !isMinimized
+         updateWin31IconVisibility()
+     }
+@@ -1288,7 +1283,6 @@ class WindowsDialog @JvmOverloads constructor(
+         taskbarButton?.let { taskbarContainer?.removeView(it) }
+         taskbarButton = null
+         taskbarContainer = null
+-        (resolveActivity(context) as? MainActivity)?.win7TaskbarPins?.windowButtonRemoved(windowIdentifier)
+     }
+ 
+     fun updateTaskbarButtonTitle(title: String) {
+@@ -1340,14 +1334,7 @@ class WindowsDialog @JvmOverloads constructor(
+                     windowManager?.removeWindow(this)
+                     onCloseListener?.invoke()
+                 },
+-                // The Windows 7 superbar lets a running launcher program be pinned from its button
+-                taskbarPin = windowIdentifier?.takeIf { MainActivity.isSystemApp(it) }?.let { program ->
+-                    (resolveActivity(context) as? MainActivity)?.win7TaskbarPins?.let { pins ->
+-                        TaskbarPinItem(pins.isPinned(program)) {
+-                            if (pins.isPinned(program)) pins.unpin(program) else pins.pin(program)
+-                        }
+-                    }
+-                }
++                taskbarPin = null
+             )
+ 
+             // Show menu at taskbar button position
+@@ -1501,39 +1488,7 @@ class WindowsDialog @JvmOverloads constructor(
+      * The box at the left of a Windows 3.1 caption. A tap drops down the Control menu; a double
+      * tap closes the window, which is how most people closed anything in 3.1.
+      */
+-    private fun setupWin31ControlMenuBox() {
+-        val box = findViewById<ImageView>(R.id.dialog_sysmenu_button) ?: return
+-        val boxGestures = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
+-            override fun onDown(e: MotionEvent): Boolean = true
+-
+-            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+-                showWin31ControlMenu(box)
+-                return true
+-            }
+-
+-            override fun onDoubleTap(e: MotionEvent): Boolean {
+-                closeWindow()
+-                return true
+-            }
+-        })
+-        box.setOnTouchListener { _, event -> boxGestures.onTouchEvent(event) }
+-    }
+ 
+-    private fun showWin31ControlMenu(anchor: View) {
+-        val items = listOf(
+-            ContextMenuItem("&Restore", isEnabled = isMaximized, action = { restoreWindow() }),
+-            ContextMenuItem("&Move", isEnabled = false),
+-            ContextMenuItem("&Size", isEnabled = false),
+-            ContextMenuItem("Mi&nimize", isEnabled = canMinimize, action = { minimizeWindow() }),
+-            ContextMenuItem("Ma&ximize", isEnabled = canMaximize && !isMaximized, action = { maximizeWindow() }),
+-            ContextMenuItem.separator(),
+-            ContextMenuItem("&Close", shortcut = "Alt+F4", action = { closeWindow() }),
+-            ContextMenuItem.separator(),
+-            ContextMenuItem("S&witch To...", shortcut = "Ctrl+Esc", isEnabled = false)
+-        )
+-        // Hangs from the box, in 3.1's white menu and System font
+-        WinUi(context, AppTheme.Windows31).showMenu(anchor, items)
+-    }
+ 
+     /**
+      * Windows 3.1 had no taskbar: a running window has no button anywhere, and only a minimized
+diff --git a/app/src/main/java/rocks/gorjan/gokixp/apps/briefcase/BriefcaseApp.kt b/app/src/main/java/rocks/gorjan/gokixp/apps/briefcase/BriefcaseApp.kt
+index b99f54d..6a53b87 100644
+--- a/app/src/main/java/rocks/gorjan/gokixp/apps/briefcase/BriefcaseApp.kt
++++ b/app/src/main/java/rocks/gorjan/gokixp/apps/briefcase/BriefcaseApp.kt
+@@ -51,9 +51,7 @@ class BriefcaseApp(
+ 
+     private var folderIconsGrid: GridView? = null
+     private var folderNameSmall: TextView? = null
+-    private var folderNameLarge: TextView? = null
+     private var folderIconSmall: ImageView? = null
+-    private var folderIconLarge: ImageView? = null
+     private var statusText: TextView? = null
+ 
+     private var adapter: FileSystemAdapter? = null
+@@ -76,26 +74,17 @@ class BriefcaseApp(
+     fun setupApp(contentView: View): View {
+         folderIconsGrid = contentView.findViewById(R.id.folder_icons_grid)
+         folderNameSmall = contentView.findViewById(R.id.folder_name_small)
+-        folderNameLarge = contentView.findViewById(R.id.folder_name_large)
+         folderIconSmall = contentView.findViewById(R.id.folder_icon_small)
+-        folderIconLarge = contentView.findViewById(R.id.folder_icon_large)
+         statusText = contentView.findViewById(R.id.explorer_number_of_items)
+ 
+-        // Windows 3.1 lists files by name, a column of them wide rather than an icon
+-        if (theme is AppTheme.Windows31) {
+-            folderIconsGrid?.columnWidth = (130 * context.resources.displayMetrics.density).toInt()
+-        }
+-
+         // The Briefcase is flat - there is nowhere to go back, forward or up to.
+         listOf(R.id.back_button, R.id.forward_button, R.id.up_button).forEach { id ->
+             contentView.findViewById<View>(id)?.setOnClickListener { onSoundPlay() }
+         }
+ 
+         folderNameSmall?.text = TITLE
+-        folderNameLarge?.text = TITLE
+         val icon = themeManager.getBriefcaseIcon()
+         folderIconSmall?.setImageResource(icon)
+-        folderIconLarge?.setImageResource(icon)
+         onUpdateWindowTitle(TITLE)
+ 
+         setupEmptySpaceMenu()
+diff --git a/app/src/main/java/rocks/gorjan/gokixp/apps/explorer/FileSystemAdapter.kt b/app/src/main/java/rocks/gorjan/gokixp/apps/explorer/FileSystemAdapter.kt
+index 17d3080..2f7882f 100644
+--- a/app/src/main/java/rocks/gorjan/gokixp/apps/explorer/FileSystemAdapter.kt
++++ b/app/src/main/java/rocks/gorjan/gokixp/apps/explorer/FileSystemAdapter.kt
+@@ -64,7 +64,6 @@ class FileSystemAdapter(
+ 
+     override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
+         val item = items[position]
+-        if (theme is AppTheme.Windows31) return getWin31View(position, item, convertView, parent)
+ 
+         // Create DesktopIconView for both files and folders
+         // Don't use FolderView here as it has desktop-specific context menu
+@@ -173,64 +172,6 @@ class FileSystemAdapter(
+      * way 3.1 listed DOS names. Directories, programs, documents (files something opens)
+      * and other files each have their own bitmap, and ".." the up arrow.
+      */
+-    private fun getWin31View(position: Int, item: FileSystemItem, convertView: View?, parent: ViewGroup?): View {
+-        val row = convertView?.takeIf { it.getTag(R.id.fm_name) == WIN31_ROW }
+-            ?: LayoutInflater.from(context).inflate(R.layout.app_list_item, parent, false).also {
+-                it.setTag(R.id.fm_name, WIN31_ROW)
+-            }
+-        val iconRes = when {
+-            item.isParentLink -> R.drawable.win31_fm_dirup
+-            item.isDrive -> when (item.driveType) {
+-                DriveType.FLOPPY -> R.drawable.win31_fm_drive_floppy
+-                DriveType.OPTICAL -> R.drawable.win31_fm_drive_cd
+-                else -> R.drawable.win31_fm_drive_hard
+-            }
+-            item.isShortcut -> R.drawable.win31_fm_app
+-            item.isDirectory || item.isVirtualFolder -> R.drawable.win31_fm_folder
+-            else -> {
+-                val extension = item.file.extension.lowercase()
+-                when {
+-                    extension in WIN31_PROGRAM_EXTENSIONS -> R.drawable.win31_fm_app
+-                    extension in WIN31_DOCUMENT_EXTENSIONS -> R.drawable.win31_fm_doc
+-                    FileSystemItem.getFileType(item) != FileType.GENERIC -> R.drawable.win31_fm_doc
+-                    else -> R.drawable.win31_fm_file
+-                }
+-            }
+-        }
+-        val ownIcon = if (item.isDirectory && !item.isParentLink && !item.isVirtualFolder) getFolderIcon?.invoke(item.file) else null
+-        val iconView = row.findViewById<ImageView>(R.id.fm_icon)
+-        if (ownIcon != null) iconView.setImageDrawable(ownIcon) else iconView.setImageResource(iconRes)
+-        row.findViewById<TextView>(R.id.fm_name).text = if (item.isParentLink) "" else item.name.lowercase()
+-
+-        row.setOnClickListener { onItemClick(item, row) }
+-        var touchX = 0f
+-        var touchY = 0f
+-        row.setOnTouchListener { _, event ->
+-            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+-                touchX = event.rawX
+-                touchY = event.rawY
+-            }
+-            false
+-        }
+-        val canLongClick = !item.isDrive && !item.isShortcut && !item.isVirtualFolder &&
+-            !item.isParentLink && onItemLongClick != null
+-        if (canLongClick) {
+-            row.setOnLongClickListener {
+-                selectedPosition = position
+-                row.isSelected = true
+-                onItemLongClick?.invoke(item, touchX, touchY)
+-                true
+-            }
+-        } else {
+-            row.setOnLongClickListener(null)
+-            row.isLongClickable = false
+-        }
+-
+-        row.isSelected = (position == selectedPosition)
+-        val isCut = !item.isDrive && !item.isParentLink && isFileCut != null && isFileCut.invoke(item.file)
+-        row.alpha = if (isCut || isFileDimmed?.invoke(item) == true) 0.6f else 1.0f
+-        return row
+-    }
+ 
+     private companion object {
+         /** Marks a recycled view as a 3.1 row rather than a DesktopIconView. */
+diff --git a/app/src/main/java/rocks/gorjan/gokixp/apps/explorer/MyComputerApp.kt b/app/src/main/java/rocks/gorjan/gokixp/apps/explorer/MyComputerApp.kt
+index ff66a33..6434406 100644
+--- a/app/src/main/java/rocks/gorjan/gokixp/apps/explorer/MyComputerApp.kt
++++ b/app/src/main/java/rocks/gorjan/gokixp/apps/explorer/MyComputerApp.kt
+@@ -75,9 +75,7 @@ class MyComputerApp(
+     // UI references
+     private var folderIconsGrid: GridView? = null
+     private var folderNameSmall: TextView? = null
+-    private var folderNameLarge: TextView? = null
+     private var folderIconSmall: ImageView? = null
+-    private var folderIconLarge: ImageView? = null
+     private var explorerNumberOfItems: TextView? = null
+     private var backButton: View? = null
+     private var forwardButton: View? = null
+@@ -103,9 +101,7 @@ class MyComputerApp(
+         // Get references to views
+         folderIconsGrid = contentView.findViewById(R.id.folder_icons_grid)
+         folderNameSmall = contentView.findViewById(R.id.folder_name_small)
+-        folderNameLarge = contentView.findViewById(R.id.folder_name_large)
+         folderIconSmall = contentView.findViewById(R.id.folder_icon_small)
+-        folderIconLarge = contentView.findViewById(R.id.folder_icon_large)
+         explorerNumberOfItems = contentView.findViewById(R.id.explorer_number_of_items)
+         backButton = contentView.findViewById(R.id.back_button)
+         forwardButton = contentView.findViewById(R.id.forward_button)
+@@ -188,7 +184,6 @@ class MyComputerApp(
+             }
+         }
+ 
+-        if (isWin31) setupWin31FileManager(contentView)
+ 
+         // Load initial view (My Computer root with drives; File Manager opens on C:)
+         navigateToDirectory(if (isWin31) Environment.getExternalStorageDirectory() else null, addToHistory = true)
+@@ -342,7 +337,6 @@ class MyComputerApp(
+         folderNameSmall?.text = pathDisplayName
+ 
+         // Update large folder name (in Windows 98 left panel)
+-        folderNameLarge?.text = displayName
+ 
+         // Update window title
+         onUpdateWindowTitle(displayName)
+@@ -358,7 +352,6 @@ class MyComputerApp(
+         val own = currentPath?.takeIf { !isInWindowsFolder }?.let { getFolderIcon(it, false) }
+         if (own != null) {
+             folderIconSmall?.setImageDrawable(own)
+-            folderIconLarge?.setImageDrawable(own)
+             return
+         }
+         val iconRes = if (currentPath == null) {
+@@ -367,7 +360,6 @@ class MyComputerApp(
+             themeManager.getFolderIconRes(theme)
+         }
+         folderIconSmall?.setImageResource(iconRes)
+-        folderIconLarge?.setImageResource(iconRes)
+     }
+ 
+     /**
+@@ -1150,87 +1142,8 @@ class MyComputerApp(
+      * The parts of the Windows 3.1 File Manager around the directory list: the drive bar,
+      * and the menu bar with the few commands that do something here.
+      */
+-    private fun setupWin31FileManager(contentView: View) {
+-        folderIconsGrid?.columnWidth = (130 * context.resources.displayMetrics.density).toInt()
+-
+-        val driveC = contentView.findViewById<View>(R.id.win31_fm_drive_c)
+-        driveC?.isSelected = true
+-        contentView.findViewById<View>(R.id.win31_fm_drive_a)?.setOnClickListener {
+-            onSoundPlay("click")
+-            playDriveSound(R.raw.floppy_read, rocks.gorjan.gokixp.apps.dialogbox.DialogType.ERROR, "A:/ is not accessible", timeout = 3000)
+-        }
+-        driveC?.setOnClickListener {
+-            onSoundPlay("click")
+-            isInWindowsFolder = false
+-            navigateToDirectory(Environment.getExternalStorageDirectory(), addToHistory = true)
+-        }
+-        contentView.findViewById<View>(R.id.win31_fm_drive_d)?.setOnClickListener {
+-            onSoundPlay("click")
+-            playDriveSound(R.raw.cd_spin, rocks.gorjan.gokixp.apps.dialogbox.DialogType.WARNING, "Please insert a disk into drive D:", timeout = 3000)
+-        }
+-
+-        val tracker = rocks.gorjan.gokixp.winui.WinMenuTracker(rocks.gorjan.gokixp.winui.WinUi(context, theme))
+-        fun off(title: String, shortcut: String? = null, checked: Boolean? = null) = rocks.gorjan.gokixp.ContextMenuItem(
+-            title, isEnabled = false, shortcut = shortcut, hasCheckbox = checked != null, isChecked = checked == true,
+-        )
+-        val separator = rocks.gorjan.gokixp.ContextMenuItem.separator()
+-        fun bar(id: Int, items: () -> List<rocks.gorjan.gokixp.ContextMenuItem>) {
+-            val word = contentView.findViewById<TextView>(id) ?: return
+-            word.setOnClickListener {
+-                onSoundPlay("click")
+-                tracker.toggle(word, items())
+-            }
+-        }
+-        bar(R.id.win31_fm_menu_file) {
+-            val canCreate = currentPath != null && !isInWindowsFolder
+-            listOf(
+-                off("&Open", "Enter"), off("&Move...", "F7"), off("&Copy...", "F8"), off("&Delete...", "Del"),
+-                off("Re&name..."), off("Proper&ties...", "Alt+Enter"), separator,
+-                off("&Run..."), off("&Print..."), off("&Associate..."), separator,
+-                rocks.gorjan.gokixp.ContextMenuItem("Cr&eate Directory...", isEnabled = canCreate, action = { showNewFolderDialog() }),
+-                off("Searc&h..."), off("&Select Files..."), separator,
+-                rocks.gorjan.gokixp.ContextMenuItem("E&xit", action = { closeWin31Window(contentView) }),
+-            )
+-        }
+-        bar(R.id.win31_fm_menu_disk) {
+-            listOf(off("&Copy Disk..."), off("&Label Disk..."), off("&Format Disk..."), off("Make S&ystem Disk..."),
+-                separator, off("Select &Drive..."))
+-        }
+-        bar(R.id.win31_fm_menu_tree) {
+-            listOf(off("E&xpand One Level", "+"), off("Expand &Branch", "*"), off("Expand &All", "Ctrl+*"),
+-                off("&Collapse Branch", "-"), separator, off("&Indicate Expandable Branches", checked = false))
+-        }
+-        bar(R.id.win31_fm_menu_view) {
+-            listOf(off("T&ree and Directory", checked = false), off("Tr&ee Only", checked = false),
+-                off("Directory &Only", checked = true), separator, off("Sp&lit"), separator,
+-                off("&Name", checked = true), off("&All File Details", checked = false),
+-                off("&Partial Details...", checked = false), separator,
+-                off("&Sort by Name", checked = true), off("Sort &by Type", checked = false),
+-                off("Sort by Si&ze", checked = false), off("Sort by &Date", checked = false), separator,
+-                off("By File &Type..."))
+-        }
+-        bar(R.id.win31_fm_menu_options) {
+-            listOf(off("&Confirmation..."), off("&Font..."), separator, off("&Status Bar", checked = true),
+-                off("&Minimize on Use", checked = false), off("Save Settings on &Exit", checked = true))
+-        }
+-        bar(R.id.win31_fm_menu_window) {
+-            listOf(off("&New Window"), off("&Cascade", "Shift+F5"), off("&Tile", "Shift+F4"), off("&Arrange Icons"),
+-                rocks.gorjan.gokixp.ContextMenuItem("&Refresh", shortcut = "F5", action = { loadDirectoryContents() }),
+-                separator,
+-                rocks.gorjan.gokixp.ContextMenuItem("&1 " + (folderNameSmall?.text ?: ""), hasCheckbox = true, isChecked = true, action = {}))
+-        }
+-        bar(R.id.win31_fm_menu_help) {
+-            listOf(off("&Contents"), off("&Search for Help on..."), off("&How to Use Help"), separator,
+-                off("&About File Manager..."))
+-        }
+-    }
+ 
+     /** File > Exit: closes the window File Manager is in. */
+-    private fun closeWin31Window(contentView: View) {
+-        var parent = contentView.parent
+-        while (parent != null && parent !is rocks.gorjan.gokixp.WindowsDialog) parent = parent.parent
+-        (parent as? rocks.gorjan.gokixp.WindowsDialog)?.closeWindow()
+-    }
+ 
+     /**
+      * Navigate to the virtual WINDOWS folder
+diff --git a/app/src/main/java/rocks/gorjan/gokixp/apps/iexplore/InternetExplorerApp.kt b/app/src/main/java/rocks/gorjan/gokixp/apps/iexplore/InternetExplorerApp.kt
+index b2849f7..3761100 100644
+--- a/app/src/main/java/rocks/gorjan/gokixp/apps/iexplore/InternetExplorerApp.kt
++++ b/app/src/main/java/rocks/gorjan/gokixp/apps/iexplore/InternetExplorerApp.kt
+@@ -82,7 +82,6 @@ class InternetExplorerApp(
+         this.webView = webView // Store reference for cleanup
+         val statusIcon = contentView.findViewById<android.widget.ImageView>(R.id.status_icon)
+         val statusText = contentView.findViewById<android.widget.TextView>(R.id.status_text)
+-        val tabName = contentView.findViewById<android.widget.TextView>(R.id.tab_name)
+ 
+         // Almost all of this window is a photograph of the real browser - the menu bar, the
+         // toolbar, the sunken edge round the address box - and the only thing the program
+@@ -247,10 +246,8 @@ class InternetExplorerApp(
+                 val pageTitle = view?.title
+                 if (!pageTitle.isNullOrEmpty() && !isLoadingErrorPage) {
+                     onUpdateWindowTitle("$pageTitle - Internet Explorer")
+-                    tabName?.text = pageTitle
+                 } else {
+                     onUpdateWindowTitle("Internet Explorer")
+-                    tabName?.text = ""
+                 }
+             }
+ 
+@@ -430,12 +427,6 @@ class InternetExplorerApp(
+             showFavouritesMenu(view)
+         }
+ 
+-        // Handle Add to Favourites button click (IE7 layout)
+-        val addFavouritesButton = contentView.findViewById<View>(R.id.ie_add_favourites_button)
+-        addFavouritesButton?.setOnClickListener {
+-            onSoundPlay()
+-            saveCurrentSiteToFavourites()
+-        }
+     }
+ 
+     /**
+diff --git a/app/src/main/java/rocks/gorjan/gokixp/apps/minesweeper/MinesweeperGame.kt b/app/src/main/java/rocks/gorjan/gokixp/apps/minesweeper/MinesweeperGame.kt
+index 88fb57b..7f87f17 100644
+--- a/app/src/main/java/rocks/gorjan/gokixp/apps/minesweeper/MinesweeperGame.kt
++++ b/app/src/main/java/rocks/gorjan/gokixp/apps/minesweeper/MinesweeperGame.kt
+@@ -41,12 +41,12 @@ class MinesweeperGame(
+     private var timerRunnable: Runnable? = null
+ 
+     // Cell sprites: the 98 board, or the glossy one Vista and 7 drew
+-    private val buttonRes = if (aero) R.drawable.minesweeper_vista_button else R.drawable.minesweeper_button
+-    private val flagRes = if (aero) R.drawable.minesweeper_vista_button_flag else R.drawable.minesweeper_button_flag
+-    private val questionRes = if (aero) R.drawable.minesweeper_vista_button_question else R.drawable.minesweeper_button_question
+-    private val emptyRes = if (aero) R.drawable.minesweeper_vista_grid_empty else R.drawable.minesweeper_grid_empty
+-    private val mineRes = if (aero) R.drawable.minesweeper_vista_mine_unexploded else R.drawable.minesweeper_mine_unexploded
+-    private val explodedRes = if (aero) R.drawable.minesweeper_vista_mine_exploded else R.drawable.minesweeper_mine_exploded
++    private val buttonRes = R.drawable.minesweeper_button
++    private val flagRes = R.drawable.minesweeper_button_flag
++    private val questionRes = R.drawable.minesweeper_button_question
++    private val emptyRes = R.drawable.minesweeper_grid_empty
++    private val mineRes = R.drawable.minesweeper_mine_unexploded
++    private val explodedRes = R.drawable.minesweeper_mine_exploded
+ 
+     // UI references
+     private var bombDigit1: ImageView? = null
+@@ -57,8 +57,6 @@ class MinesweeperGame(
+     private var timerDigit3: ImageView? = null
+     private var smileyButton: ImageView? = null
+     // The Vista/7 layout shows plain numbers instead of the seven-segment sprites
+-    private var bombText: TextView? = null
+-    private var timerText: TextView? = null
+     private var newGameMenuItem: TextView? = null
+     private var gridButtons = Array(GRID_SIZE) { Array<ImageView?>(GRID_SIZE) { null } }
+ 
+@@ -82,8 +80,6 @@ class MinesweeperGame(
+         timerDigit2 = contentView.findViewById(R.id.timer_digit_2)
+         timerDigit3 = contentView.findViewById(R.id.timer_digit_3)
+         smileyButton = contentView.findViewById(R.id.smiley_button)
+-        bombText = contentView.findViewById(R.id.bomb_text)
+-        timerText = contentView.findViewById(R.id.timer_text)
+         newGameMenuItem = contentView.findViewById(R.id.minesweeper_new_game)
+ 
+         val mineGrid = contentView.findViewById<GridLayout>(R.id.mine_grid)
+@@ -365,7 +361,7 @@ class MinesweeperGame(
+             }
+             else -> {
+                 // minesweeper_grid_2..8 for 98, minesweeper_vista_grid_1..8 for Vista/7
+-                val prefix = if (aero) "minesweeper_vista_grid_" else "minesweeper_grid_"
++                val prefix = "minesweeper_grid_"
+                 val resourceName = "$prefix${cell.adjacentMines}"
+                 val resourceId = context.resources.getIdentifier(resourceName, "drawable", context.packageName)
+                 button.setImageResource(resourceId)
+@@ -463,7 +459,6 @@ class MinesweeperGame(
+     private fun updateBombCounter() {
+         val remaining = MINE_COUNT - flagsPlaced
+         val value = remaining.coerceIn(-99, 999)
+-        bombText?.text = value.toString()
+         updateDigitDisplay(bombDigit1, bombDigit2, bombDigit3, value)
+     }
+ 
+@@ -472,7 +467,6 @@ class MinesweeperGame(
+      */
+     private fun updateTimer() {
+         val value = gameTime.coerceAtMost(999)
+-        timerText?.text = value.toString()
+         updateDigitDisplay(timerDigit1, timerDigit2, timerDigit3, value)
+     }
+ 
+diff --git a/app/src/main/java/rocks/gorjan/gokixp/winui/WinDrawables.kt b/app/src/main/java/rocks/gorjan/gokixp/winui/WinDrawables.kt
+index 47e7448..5642614 100644
+--- a/app/src/main/java/rocks/gorjan/gokixp/winui/WinDrawables.kt
++++ b/app/src/main/java/rocks/gorjan/gokixp/winui/WinDrawables.kt
+@@ -233,7 +233,7 @@ class FocusRectDrawable(private val density: Float) : Drawable() {
+ 
+ /**
+  * A Windows 3.1 surface - a push button, or the one black line round a field - drawn by the
+- * same [rocks.gorjan.gokixp.winui.dialog.Win31Skin] the Display Properties sheet is, at one
++ * same [rocks.gorjan.gokixp.winui.dialog.LunaSkin] the Display Properties sheet is, at one
+  * Windows pixel to the dp.
+  */
+ class Win31Drawable(
+@@ -249,7 +249,7 @@ class Win31Drawable(
+         val w = b.width().toFloat()
+         val h = b.height().toFloat()
+         if (w <= 0f || h <= 0f) return
+-        val skin = rocks.gorjan.gokixp.winui.dialog.Win31Skin
++        val skin = rocks.gorjan.gokixp.winui.dialog.LunaSkin
+         canvas.save()
+         canvas.translate(b.left.toFloat(), b.top.toFloat())
+         val e = rocks.gorjan.gokixp.winui.dialog.WinEdges(canvas, density)
+diff --git a/app/src/main/java/rocks/gorjan/gokixp/winui/WinUi.kt b/app/src/main/java/rocks/gorjan/gokixp/winui/WinUi.kt
+index d76f35f..1bcedeb 100644
+--- a/app/src/main/java/rocks/gorjan/gokixp/winui/WinUi.kt
++++ b/app/src/main/java/rocks/gorjan/gokixp/winui/WinUi.kt
+@@ -64,13 +64,7 @@ class WinUi(
+      * the dialog font. Sized so one of its pixels is one dp.
+      */
+     fun applyMenuFont(view: TextView) {
+-        if (isWin31) {
+-            view.typeface = ResourcesCompat.getFont(context, R.font.w31_system)
+-            view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+-            view.includeFontPadding = false
+-        } else {
+-            applyFont(view)
+-        }
++        applyFont(view)
+     }
+ 
+     // ---------------------------------------------------------------- measures
+diff --git a/app/src/main/java/rocks/gorjan/gokixp/winui/dialog/WinGrid.kt b/app/src/main/java/rocks/gorjan/gokixp/winui/dialog/WinGrid.kt
+index 43722d6..3659ec0 100644
+--- a/app/src/main/java/rocks/gorjan/gokixp/winui/dialog/WinGrid.kt
++++ b/app/src/main/java/rocks/gorjan/gokixp/winui/dialog/WinGrid.kt
+@@ -41,7 +41,7 @@ fun winStandardUnit(context: android.content.Context): Float =
+ fun View.winUnit(): Float = winHost()?.unitPx ?: winStandardUnit(context)
+ 
+ /** The skin in force here; Windows Classic when a control is used outside a [WinLayout]. */
+-fun View.winSkin(): WinSkin = winHost()?.skin ?: ClassicSkin
++fun View.winSkin(): WinSkin = winHost()?.skin ?: LunaSkin
+ 
+ private fun View.winHost(): WinHost? {
+     var p = parent
+diff --git a/app/src/main/java/rocks/gorjan/gokixp/winui/dialog/WinLayout.kt b/app/src/main/java/rocks/gorjan/gokixp/winui/dialog/WinLayout.kt
+index 78748e0..4684944 100644
+--- a/app/src/main/java/rocks/gorjan/gokixp/winui/dialog/WinLayout.kt
++++ b/app/src/main/java/rocks/gorjan/gokixp/winui/dialog/WinLayout.kt
+@@ -38,7 +38,7 @@ open class WinLayout @JvmOverloads constructor(
+     final override var unitPx: Float = 1f
+         private set
+ 
+-    final override var skin: WinSkin = ClassicSkin
++    final override var skin: WinSkin = LunaSkin
+         private set
+ 
+     /** Set by whoever opens the dialog, from the shell the launcher is wearing. */
+@@ -86,7 +86,7 @@ open class WinLayout @JvmOverloads constructor(
+         val hSize = MeasureSpec.getSize(heightMeasureSpec)
+ 
+         val host = host()
+-        skin = assignedSkin ?: host?.skin ?: ClassicSkin
++        skin = assignedSkin ?: host?.skin ?: LunaSkin
+         if (host != null) {
+             unitPx = host.unitPx
+         } else {
+diff --git a/app/src/main/java/rocks/gorjan/gokixp/winui/dialog/WinSkin.kt b/app/src/main/java/rocks/gorjan/gokixp/winui/dialog/WinSkin.kt
+index 7646a79..7e7a5fe 100644
+--- a/app/src/main/java/rocks/gorjan/gokixp/winui/dialog/WinSkin.kt
++++ b/app/src/main/java/rocks/gorjan/gokixp/winui/dialog/WinSkin.kt
+@@ -193,12 +193,6 @@ abstract class WinSkin(val pal: WinPalette) {
+ 
+     companion object {
+         /** The skin the launcher's current shell wears. */
+-        fun of(theme: AppTheme): WinSkin = when (theme) {
+-            AppTheme.WindowsClassic -> ClassicSkin
+-            AppTheme.Windows31 -> Win31Skin
+-            AppTheme.WindowsXP -> LunaSkin
+-            AppTheme.WindowsVista -> VistaSkin
+-            AppTheme.Windows7 -> Aero7Skin
+-        }
++        fun of(theme: AppTheme): WinSkin = LunaSkin
+     }
+ }
+diff --git a/app/src/main/res/values/themes.xml b/app/src/main/res/values/themes.xml
+index 1108a90..28f7ae7 100644
+--- a/app/src/main/res/values/themes.xml
++++ b/app/src/main/res/values/themes.xml
+@@ -1,7 +1,6 @@
+ <resources xmlns:tools="http://schemas.android.com/tools">
+     <!-- Windows XP Theme (Default / Base) -->
+     <style name="Base.Theme.GokiXP" parent="Theme.Material3.DayNight.NoActionBar">
+-        <!-- Disable automatic tinting by setting neutral colors -->
+         <item name="colorPrimary">@android:color/transparent</item>
+         <item name="colorPrimaryVariant">@android:color/transparent</item>
+         <item name="colorSecondary">@android:color/transparent</item>
+@@ -11,11 +10,9 @@
+         <item name="colorControlActivated">@android:color/black</item>
+         <item name="colorControlHighlight">@android:color/transparent</item>
+         <item name="colorButtonNormal">@android:color/transparent</item>
+-        <!-- Remove tinting from controls -->
+         <item name="android:colorControlNormal">@android:color/black</item>
+         <item name="android:colorControlActivated">@android:color/black</item>
+         <item name="android:colorControlHighlight">@android:color/transparent</item>
+-        <!-- Windows XP specific attributes -->
+         <item name="primaryFontFamily">@font/tahoma_font_family</item>
+         <item name="secondaryFontFamily">@font/tahoma_font_family</item>
+         <item name="scrollbarTrackDrawable">@drawable/scrollbar_track_xp</item>
+@@ -31,14 +28,15 @@
+         <item name="android:windowBackground">@android:color/transparent</item>
+         <item name="android:windowAnimationStyle">@style/GokiXP.Launcher.NoAnimation</item>
+         <item name="android:windowDisablePreview">false</item>
+-
+     </style>
++
+     <style name="Theme.GokiXP.Launcher" parent="Base.Theme.GokiXP">
+         <item name="android:windowShowWallpaper">true</item>
+         <item name="android:windowBackground">@android:color/transparent</item>
+         <item name="android:windowAnimationStyle">@style/GokiXP.Launcher.NoAnimation</item>
+         <item name="android:windowDisablePreview">false</item>
+-        </style>
++    </style>
++
+     <style name="GokiXP.Launcher.NoAnimation" parent="@android:style/Animation.Activity">
+         <item name="android:activityOpenEnterAnimation">@null</item>
+         <item name="android:activityOpenExitAnimation">@null</item>
+@@ -61,213 +59,6 @@
+         <item name="android:wallpaperIntraCloseEnterAnimation">@null</item>
+         <item name="android:wallpaperIntraCloseExitAnimation">@null</item>
+     </style>
+-    
+-    <!-- Windows Vista Theme -->
+-    <style name="Theme.GokiXP.Vista" parent="Base.Theme.GokiXP">
+-        <item name="primaryFontFamily">@font/segoeui_font_family</item>
+-        <item name="secondaryFontFamily">@font/segoeui_font_family</item>
+-        <item name="scrollbarTrackDrawable">@drawable/scrollbar_track_vista</item>
+-        <item name="scrollbarThumbDrawable">@drawable/scrollbar_thumb_vista</item>
+-        <item name="winButtonStyle">@style/WinVistaButton</item>
+-        <item name="windowBackgroundColor">#cad9e7</item>
+-        <item name="dialogBackgroundColor">#FFFFFF</item>
+-        <item name="menuBarBackground">@drawable/menu_bar_vista</item>
+-        <item name="solitareGreen">@drawable/solitare_green</item>
+-        <item name="notificationBubble">@drawable/bubble_vista</item>
+-        <item name="notificationBubbleTitleColor">#4C54C7</item>
+-
+-
+-    </style>
+-
+-    <!-- Windows 7 Theme: Vista's Aero attributes, which Windows 7 kept -->
+-    <style name="Theme.GokiXP.Win7" parent="Theme.GokiXP.Vista">
+-        <item name="winButtonStyle">@style/Win7Button</item>
+-    </style>
+-
+-    <style name="Win7Button" parent="WinVistaButton">
+-        <item name="android:background">@drawable/button_win7</item>
+-    </style>
+-
+-    <!-- A link in the Windows 7 start menu's right-hand column -->
+-    <style name="Win7StartPlace">
+-        <item name="android:layout_width">match_parent</item>
+-        <item name="android:layout_height">30dp</item>
+-        <item name="android:layout_marginBottom">2dp</item>
+-        <item name="android:background">@drawable/start_places_item_win7</item>
+-        <item name="android:clickable">true</item>
+-        <item name="android:focusable">true</item>
+-        <item name="android:ellipsize">end</item>
+-        <item name="android:fontFamily">@font/segoeui_regular</item>
+-        <item name="android:gravity">center_vertical</item>
+-        <item name="android:maxLines">1</item>
+-        <item name="android:paddingStart">8dp</item>
+-        <item name="android:paddingEnd">4dp</item>
+-        <item name="android:shadowColor">#80000000</item>
+-        <item name="android:shadowDy">1</item>
+-        <item name="android:shadowRadius">2</item>
+-        <item name="android:textColor">#FFFFFF</item>
+-        <item name="android:textSize">12.5sp</item>
+-    </style>
+-
+-    <style name="Win7StartPlaceSeparator">
+-        <item name="android:layout_width">match_parent</item>
+-        <item name="android:layout_height">2dp</item>
+-        <item name="android:layout_marginStart">4dp</item>
+-        <item name="android:layout_marginTop">3dp</item>
+-        <item name="android:layout_marginBottom">5dp</item>
+-        <item name="android:background">@drawable/start_menu_win7_places_separator</item>
+-    </style>
+-
+-    <!-- Windows Classic Theme -->
+-    <style name="Theme.GokiXP.Classic" parent="Base.Theme.GokiXP">
+-        <item name="primaryFontFamily">@font/micross_font_family</item>
+-        <item name="windowBackgroundColor">#d4cec6</item>
+-        <item name="dialogBackgroundColor">#d4cec6</item>
+-        <item name="secondaryFontFamily">@font/micross_font_family</item>
+-        <item name="scrollbarTrackDrawable">@drawable/scrollbar_track_98</item>
+-        <item name="scrollbarThumbDrawable">@drawable/win98_start_menu_border</item>
+-        <item name="winButtonStyle">@style/Win98Button</item>
+-    </style>
+-
+-
+-    <!-- Windows 3.1 Theme: the "Windows Default" colour scheme - grey desktop, white windows -->
+-    <style name="Theme.GokiXP.Win31" parent="Theme.GokiXP.Classic">
+-        <item name="windowBackgroundColor">#FFFFFF</item>
+-        <item name="dialogBackgroundColor">#FFFFFF</item>
+-        <item name="winButtonStyle">@style/Win31Button</item>
+-    </style>
+-
+-    <!-- Windows 3.1 Program Manager pieces -->
+-    <style name="Win31MenuBarItem">
+-        <item name="android:layout_width">wrap_content</item>
+-        <item name="android:layout_height">wrap_content</item>
+-        <item name="android:paddingLeft">6dp</item>
+-        <item name="android:paddingRight">6dp</item>
+-        <item name="android:paddingTop">2dp</item>
+-        <item name="android:paddingBottom">2dp</item>
+-        <item name="android:background">@drawable/win31_menu_bar_item</item>
+-        <item name="android:clickable">true</item>
+-        <item name="android:focusable">true</item>
+-        <item name="android:fontFamily">@font/w31_system</item>
+-        <item name="android:includeFontPadding">false</item>
+-        <item name="android:textColor">@color/win31_icon_title_text</item>
+-        <item name="android:textSize">16sp</item>
+-    </style>
+-
+-    <style name="Win31GroupIcon">
+-        <item name="android:layout_width">0dp</item>
+-        <item name="android:layout_height">wrap_content</item>
+-        <item name="android:layout_weight">1</item>
+-        <item name="android:clickable">true</item>
+-        <item name="android:focusable">true</item>
+-        <item name="android:gravity">center_horizontal</item>
+-        <item name="android:orientation">vertical</item>
+-        <item name="android:paddingTop">4dp</item>
+-        <item name="android:paddingBottom">6dp</item>
+-    </style>
+-
+-    <style name="Win31GroupIconImage">
+-        <item name="android:layout_width">32dp</item>
+-        <item name="android:layout_height">32dp</item>
+-        <item name="android:duplicateParentState">true</item>
+-        <item name="android:scaleType">fitXY</item>
+-        <item name="android:src">@drawable/win31_group</item>
+-    </style>
+-
+-    <style name="Win31GroupIconTitle">
+-        <item name="android:layout_width">wrap_content</item>
+-        <item name="android:layout_height">wrap_content</item>
+-        <item name="android:layout_marginTop">3dp</item>
+-        <item name="android:background">@drawable/win31_icon_title_window</item>
+-        <item name="android:duplicateParentState">true</item>
+-        <item name="android:fontFamily">@font/micross_block</item>
+-        <item name="android:includeFontPadding">false</item>
+-        <item name="android:paddingLeft">2dp</item>
+-        <item name="android:paddingRight">2dp</item>
+-        <item name="android:paddingBottom">1dp</item>
+-        <item name="android:textColor">@color/win31_icon_title_text</item>
+-        <item name="android:textSize">11sp</item>
+-    </style>
+-
+-    <!-- Button Widget Styles -->
+-    <style name="Win98Button" parent="@android:style/Widget.Button">
+-        <item name="android:textColor">#000000</item>
+-        <item name="android:fontFamily">@font/micross_block</item>
+-        <item name="android:textSize">12sp</item>
+-        <item name="android:paddingLeft">16dp</item>
+-        <item name="android:paddingRight">16dp</item>
+-        <item name="android:paddingTop">3dp</item>
+-        <item name="android:paddingBottom">3dp</item>
+-        <item name="android:background">@drawable/win98_start_menu_border</item>
+-        <item name="android:backgroundTint">@null</item>
+-        <item name="android:gravity">center</item>
+-    </style>
+-
+-    <!-- A drive on the Windows 3.1 File Manager's drive bar: WinFile's bitmap and the letter -->
+-    <style name="Win31DriveBarDrive">
+-        <item name="android:layout_width">wrap_content</item>
+-        <item name="android:layout_height">20dp</item>
+-        <item name="android:layout_marginEnd">6dp</item>
+-        <item name="android:background">@drawable/win31_fm_drive_selected</item>
+-        <item name="android:clickable">true</item>
+-        <item name="android:focusable">true</item>
+-        <item name="android:gravity">center_vertical</item>
+-        <item name="android:orientation">horizontal</item>
+-        <item name="android:paddingLeft">2dp</item>
+-        <item name="android:paddingRight">3dp</item>
+-    </style>
+-
+-    <style name="Win31DriveBarDriveImage">
+-        <item name="android:layout_width">23dp</item>
+-        <item name="android:layout_height">14dp</item>
+-        <item name="android:scaleType">fitXY</item>
+-    </style>
+-
+-    <style name="Win31DriveBarDriveLetter">
+-        <item name="android:layout_width">wrap_content</item>
+-        <item name="android:layout_height">wrap_content</item>
+-        <item name="android:layout_marginStart">3dp</item>
+-        <item name="android:fontFamily">@font/micross_block</item>
+-        <item name="android:includeFontPadding">false</item>
+-        <item name="android:textColor">#000000</item>
+-        <item name="android:textSize">11sp</item>
+-    </style>
+-
+-    <style name="Win31Button" parent="@android:style/Widget.Button">
+-        <item name="android:textColor">#000000</item>
+-        <item name="android:fontFamily">@font/w31_system</item>
+-        <item name="android:textSize">16sp</item>
+-        <item name="android:paddingLeft">16dp</item>
+-        <item name="android:paddingRight">16dp</item>
+-        <item name="android:paddingTop">4dp</item>
+-        <item name="android:paddingBottom">4dp</item>
+-        <item name="android:background">@drawable/win31_button</item>
+-        <item name="android:backgroundTint">@null</item>
+-        <item name="android:gravity">center</item>
+-    </style>
+-
+-    <!-- The About Windows box the Windows 3.1 welcome screen is drawn as -->
+-    <style name="Win31AboutText">
+-        <item name="android:layout_width">wrap_content</item>
+-        <item name="android:layout_height">wrap_content</item>
+-        <item name="android:fontFamily">@font/w31_system</item>
+-        <item name="android:includeFontPadding">false</item>
+-        <item name="android:textColor">#000000</item>
+-        <item name="android:textSize">16sp</item>
+-    </style>
+-
+-    <style name="Win31AboutButton">
+-        <item name="android:layout_width">66dp</item>
+-        <item name="android:layout_height">26dp</item>
+-        <item name="android:background">@drawable/win31_button</item>
+-        <item name="android:clickable">true</item>
+-        <item name="android:focusable">true</item>
+-        <item name="android:fontFamily">@font/w31_system</item>
+-        <item name="android:gravity">center</item>
+-        <item name="android:includeFontPadding">false</item>
+-        <item name="android:textColor">#000000</item>
+-        <item name="android:textSize">16sp</item>
+-    </style>
+ 
+     <style name="WinXPButton" parent="@android:style/Widget.Button">
+         <item name="android:textColor">#000000</item>
+@@ -282,19 +73,6 @@
+         <item name="android:gravity">center</item>
+     </style>
+ 
+-    <style name="WinVistaButton" parent="@android:style/Widget.Button">
+-        <item name="android:textColor">#000000</item>
+-        <item name="android:fontFamily">@font/segoeui_font_family</item>
+-        <item name="android:textSize">12sp</item>
+-        <item name="android:paddingLeft">16dp</item>
+-        <item name="android:paddingRight">16dp</item>
+-        <item name="android:paddingTop">3dp</item>
+-        <item name="android:paddingBottom">3dp</item>
+-        <item name="android:backgroundTint">@null</item>
+-        <item name="android:background">@drawable/vista_button</item>
+-        <item name="android:gravity">center</item>
+-    </style>
+-
+     <style name="MenuBarItem" parent="@android:style/Widget.TextView">
+         <item name="android:textColor">#000000</item>
+         <item name="android:fontFamily">?primaryFontFamily</item>
+@@ -302,7 +80,6 @@
+         <item name="android:layout_marginEnd">10dp</item>
+     </style>
+ 
+-
+     <style name="MenuBarItemDisabled" parent="MenuBarItem">
+         <item name="android:textColor">#666666</item>
+     </style>
