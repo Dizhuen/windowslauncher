@@ -94,6 +94,9 @@ import rocks.gorjan.gokixp.agent.AgentAiSettings
 import rocks.gorjan.gokixp.agent.AgentView
 import rocks.gorjan.gokixp.agent.AiProvider
 import rocks.gorjan.gokixp.agent.TTSService
+import rocks.gorjan.gokixp.agent.TtsEngine
+import rocks.gorjan.gokixp.agent.TtsSettings
+import rocks.gorjan.gokixp.agent.VoiceOption
 import rocks.gorjan.gokixp.apps.destroyer.DesktopDestroyerApp
 import rocks.gorjan.gokixp.apps.iexplore.InternetExplorerApp
 import rocks.gorjan.gokixp.apps.lights.ChristmasLightsManager
@@ -7542,6 +7545,10 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         val agentAiKeyInput = contentView.findViewById<EditText>(R.id.agent_ai_key_input)
         val agentAiEnabledCheckbox = contentView.findViewById<android.widget.CheckBox>(R.id.agent_ai_enabled_checkbox)
         val agentAiSpeakCheckbox = contentView.findViewById<android.widget.CheckBox>(R.id.agent_ai_speak_checkbox)
+    val agentAiModelSpinner = contentView.findViewById<android.widget.Spinner>(R.id.agent_ai_model_spinner)
+    val agentAiCustomModelInput = contentView.findViewById<EditText>(R.id.agent_ai_custom_model_input)
+    val agentTtsEngineSpinner = contentView.findViewById<android.widget.Spinner>(R.id.agent_tts_engine_spinner)
+    val agentTtsVoiceSpinner = contentView.findViewById<android.widget.Spinner>(R.id.agent_tts_voice_spinner)
         val showQuickGlanceCheckbox = contentView.findViewById<android.widget.CheckBox>(R.id.show_quick_glance_checkbox)
         val alignRightCheckbox = contentView.findViewById<android.widget.CheckBox>(R.id.quick_glance_align_right_checkbox)
         val showRecycleBinCheckbox = contentView.findViewById<android.widget.CheckBox>(R.id.show_recycle_bin_checkbox)
@@ -7718,6 +7725,30 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         // service's key under the other
         var keyFieldProvider = AgentAiSettings.provider(this)
 
+        val customModelLabel = "Своя модель..."
+        var isUpdatingModelUi = false
+
+        fun populateModelsForProvider(provider: AiProvider) {
+            isUpdatingModelUi = true
+            val options = provider.presetModels + customModelLabel
+            val modelAdapter = android.widget.ArrayAdapter(this, spinnerLayoutId, options)
+            modelAdapter.setDropDownViewResource(dropdownLayoutId)
+            agentAiModelSpinner.adapter = modelAdapter
+
+            val savedModel = AgentAiSettings.model(this, provider)
+            val presetIdx = provider.presetModels.indexOf(savedModel)
+            if (presetIdx >= 0) {
+                agentAiModelSpinner.setSelection(presetIdx)
+                agentAiCustomModelInput.visibility = View.GONE
+                agentAiCustomModelInput.setText("")
+            } else {
+                agentAiModelSpinner.setSelection(options.lastIndex)
+                agentAiCustomModelInput.visibility = View.VISIBLE
+                agentAiCustomModelInput.setText(savedModel)
+            }
+            isUpdatingModelUi = false
+        }
+
         fun syncAiControls() {
             val hasKey = AgentAiSettings.hasApiKey(this)
             agentAiEnabledCheckbox.isEnabled = hasKey
@@ -7729,6 +7760,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
 
         agentAiProviderSpinner.setSelection(aiProviders.indexOf(keyFieldProvider).coerceAtLeast(0))
         agentAiKeyInput.setText(AgentAiSettings.apiKey(this, keyFieldProvider))
+        populateModelsForProvider(keyFieldProvider)
         agentAiEnabledCheckbox.isChecked = AgentAiSettings.isAiModeChecked(this)
         agentAiSpeakCheckbox.isChecked = AgentAiSettings.readAloud(this)
         syncAiControls()
@@ -7739,6 +7771,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
                 AgentAiSettings.setProvider(this@MainActivity, selected)
                 keyFieldProvider = selected
                 agentAiKeyInput.setText(AgentAiSettings.apiKey(this@MainActivity, selected))
+                populateModelsForProvider(keyFieldProvider)
                 syncAiControls()
             }
 
@@ -7763,7 +7796,96 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
 
         agentAiSpeakCheckbox.setOnCheckedChangeListener { _, isChecked ->
             AgentAiSettings.setReadAloud(this, isChecked)
+
+        agentAiModelSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>, view: View?, position: Int, id: Long) {
+                if (isUpdatingModelUi) return
+                val presets = keyFieldProvider.presetModels
+                if (position < presets.size) {
+                    agentAiCustomModelInput.visibility = View.GONE
+                    AgentAiSettings.setModel(this@MainActivity, keyFieldProvider, presets[position])
+                } else {
+                    agentAiCustomModelInput.visibility = View.VISIBLE
+                    val current = AgentAiSettings.model(this@MainActivity, keyFieldProvider)
+                    if (agentAiCustomModelInput.text.isNullOrBlank()) {
+                        agentAiCustomModelInput.setText(current)
+                    }
+                }
+            }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>) {}
         }
+
+        agentAiCustomModelInput.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {
+                if (isUpdatingModelUi || agentAiCustomModelInput.visibility != View.VISIBLE) return
+                val value = s?.toString()?.trim().orEmpty()
+                if (value.isNotEmpty()) {
+                    AgentAiSettings.setModel(this@MainActivity, keyFieldProvider, value)
+                }
+            }
+        })
+
+        // TTS engine and voice selection
+        val ttsEngines = TtsEngine.entries
+        val ttsEngineAdapter = android.widget.ArrayAdapter(this, spinnerLayoutId, ttsEngines.map { it.label })
+        ttsEngineAdapter.setDropDownViewResource(dropdownLayoutId)
+        agentTtsEngineSpinner.adapter = ttsEngineAdapter
+
+        var currentTtsEngine = TtsSettings.engine(this)
+        var currentVoiceOptions: List<VoiceOption> = emptyList()
+        var isUpdatingVoiceUi = false
+
+        fun bindVoiceOptions(engine: TtsEngine, options: List<VoiceOption>) {
+            isUpdatingVoiceUi = true
+            currentVoiceOptions = options
+            val voiceAdapter = android.widget.ArrayAdapter(this, spinnerLayoutId, options.map { it.label })
+            voiceAdapter.setDropDownViewResource(dropdownLayoutId)
+            agentTtsVoiceSpinner.adapter = voiceAdapter
+            val savedVoice = TtsSettings.voice(this, engine)
+            val idx = options.indexOfFirst { it.id == savedVoice }.coerceAtLeast(0)
+            agentTtsVoiceSpinner.setSelection(idx)
+            isUpdatingVoiceUi = false
+        }
+
+        fun populateVoicesForEngine(engine: TtsEngine) {
+            when (engine) {
+                TtsEngine.ANDROID_TTS -> {
+                    bindVoiceOptions(engine, listOf(VoiceOption("", "Загрузка голосов...")))
+                    TtsSettings.loadAndroidVoices(this) { voices ->
+                        if (currentTtsEngine == TtsEngine.ANDROID_TTS) {
+                            bindVoiceOptions(engine, voices)
+                        }
+                    }
+                }
+                TtsEngine.GOOGLE_TTS -> bindVoiceOptions(engine, TtsSettings.googleVoices)
+                TtsEngine.SAPI4 -> bindVoiceOptions(engine, TtsSettings.sapi4Voices)
+            }
+        }
+
+        agentTtsEngineSpinner.setSelection(ttsEngines.indexOf(currentTtsEngine).coerceAtLeast(0))
+        populateVoicesForEngine(currentTtsEngine)
+
+        agentTtsEngineSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>, view: View?, position: Int, id: Long) {
+                val selected = ttsEngines[position]
+                if (selected != currentTtsEngine) {
+                    currentTtsEngine = selected
+                    TtsSettings.setEngine(this@MainActivity, selected)
+                    populateVoicesForEngine(selected)
+                }
+            }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>) {}
+        }
+
+        agentTtsVoiceSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>, view: View?, position: Int, id: Long) {
+                if (isUpdatingVoiceUi || position !in currentVoiceOptions.indices) return
+                TtsSettings.setVoice(this@MainActivity, currentTtsEngine, currentVoiceOptions[position].id)
+            }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>) {}
+        }        }
 
         // Set up Show Quick Glance checkbox
         showQuickGlanceCheckbox.isChecked = isQuickGlanceVisible()
