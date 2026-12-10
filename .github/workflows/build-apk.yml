@@ -12,18 +12,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Apply pending XP overhaul bundle if present
+
+      - name: Apply XP overhaul bundle
+        if: hashFiles('apply_xp_overhaul.py') != ''
         run: |
-          if [ -f "apply_xp_overhaul.py" ]; then
-            python3 apply_xp_overhaul.py
-            rm -f apply_xp_overhaul.py
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add -A
-            git commit -m "XP-only cleanup, XP grayscale shutdown dialog, independent landscape desktop"
+          python3 apply_xp_overhaul.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Windows XP-only cleanup, grayscale shutdown dialog, and independent landscape desktop"
             git push origin HEAD:main
-        fi
-        
+          fi
+
       - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
@@ -81,6 +82,7 @@ jobs:
         with:
           name: WindowsLauncher-RU-signed
           path: app/build/outputs/apk/release/WindowsLauncher-RU-signed.apk
+
       - name: Publish to GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
@@ -91,6 +93,6 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --clobber
             gh release edit "$TAG" --title "Windows Launcher RU (Latest)" --notes "$NOTES" --latest
-            else
-              gh release create "$TAG" "$APK" --title "Windows Launcher RU (Latest)" --notes "$NOTES" --latest
-            fi
+          else
+            gh release create "$TAG" "$APK" --title "Windows Launcher RU (Latest)" --notes "$NOTES" --latest
+          fi
