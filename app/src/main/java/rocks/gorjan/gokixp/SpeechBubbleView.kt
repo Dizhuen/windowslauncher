@@ -14,6 +14,7 @@ import android.widget.LinearLayout
 import android.text.TextWatcher
 import android.text.Editable
 import android.text.InputFilter
+import rocks.gorjan.gokixp.agent.TtsSettings
 
 class SpeechBubbleView @JvmOverloads constructor(
     context: Context,
@@ -126,7 +127,7 @@ class SpeechBubbleView @JvmOverloads constructor(
 
     /** The original mode: a line is prefilled for the agent to read out, ready to be edited. */
     fun showInputBubble(defaultText: String, agentX: Float, agentY: Float, agentWidth: Int, agentHeight: Int) {
-        showInput(defaultText, DEFAULT_HINT, DEFAULT_CREDIT, MAX_CHARACTERS, agentX, agentY, agentWidth, agentHeight)
+        showInput(defaultText, DEFAULT_HINT, TtsSettings.engine(context).credit, MAX_CHARACTERS, agentX, agentY, agentWidth, agentHeight)
         speechInput.selectAll()
     }
 
