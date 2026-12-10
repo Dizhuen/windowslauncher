@@ -32,6 +32,12 @@ data class SavedDesktopWidget(
     val page: Int = 0,
     /** How opaque the widget is drawn, 0..1. Missing from widgets saved before it existed: null, fully opaque. */
     val opacity: Float? = null,
+    /** Independent landscape layout (null until positioned/resized in landscape). */
+    val landX: Float? = null,
+    val landY: Float? = null,
+    val landWidth: Int? = null,
+    val landHeight: Int? = null,
+    val landPage: Int? = null,
 )
 
 /**
@@ -65,6 +71,8 @@ class DesktopWidgetManager(
     private val density = activity.resources.displayMetrics.density
 
     private val widgetViews = mutableListOf<DesktopWidgetView>()
+    private var isLandscapeMode: Boolean =
+        activity.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
 
     /** The Settings "Widget size" slider: how big widget content is drawn, 1 = as the app made it. */
     var widgetScale: Float = readScale(prefs)
@@ -138,8 +146,21 @@ class DesktopWidgetManager(
                 host.deleteAppWidgetId(entry.appWidgetId)
                 continue
             }
-            addWidgetView(entry.appWidgetId, info, entry.x, entry.y, entry.width, entry.height, entry.page)
-                .opacity = (entry.opacity ?: 1f).coerceIn(MIN_OPACITY, 1f)
+            val view = addWidgetView(
+                entry.appWidgetId,
+                info,
+                entry.x,
+                entry.y,
+                entry.width,
+                entry.height,
+                entry.page,
+                entry.landX,
+                entry.landY,
+                entry.landWidth,
+                entry.landHeight,
+                entry.landPage,
+            )
+            view.opacity = (entry.opacity ?: 1f).coerceIn(MIN_OPACITY, 1f)
             kept.add(entry)
         }
         if (kept.size != saved.size) save(kept)
@@ -305,26 +326,59 @@ class DesktopWidgetManager(
         width: Int,
         height: Int,
         page: Int,
+        landX: Float? = null,
+        landY: Float? = null,
+        landWidth: Int? = null,
+        landHeight: Int? = null,
+        landPage: Int? = null,
     ): DesktopWidgetView {
-        // Created with the activity, not the application, so the widget inflates with a real theme
         val hostView = host.createView(widgetContext, appWidgetId, info)
         val view = DesktopWidgetView(activity, appWidgetId, hostView, info).apply {
             onLongPress = { v, sx, sy -> onWidgetLongPress?.invoke(v, sx, sy) }
             onGeometryChanged = { saveAll() }
             contentScale = widgetScale
-            this.page = page
+            this.portX = x
+            this.portY = y
+            this.portWidth = width
+            this.portHeight = height
+            this.portPage = page
+            this.landX = landX
+            this.landY = landY
+            this.landWidth = landWidth
+            this.landHeight = landHeight
+            this.landPage = landPage
+            this.isLandscapeMode = this@DesktopWidgetManager.isLandscapeMode
+            this.page = if (this.isLandscapeMode) (landPage ?: page) else page
         }
-        // Above the icons, level with Quick Glance, below windows and menus
+        val activeX = if (view.isLandscapeMode) (landX ?: x) else x
+        val activeY = if (view.isLandscapeMode) (landY ?: y) else y
+        val activeW = if (view.isLandscapeMode) (landWidth ?: width) else width
+        val activeH = if (view.isLandscapeMode) (landHeight ?: height) else height
         view.elevation = 5f * density
-        view.x = x
-        view.y = y
-        container.addView(view, RelativeLayout.LayoutParams(width, height))
-        view.commitGeometry()
-        // A desktop smaller than the one it was saved on (saved in the other orientation)
+        view.x = activeX
+        view.y = activeY
+        view.savedX = activeX
+        view.savedY = activeY
+        view.savedWidth = activeW
+        view.savedHeight = activeH
+        container.addView(view, RelativeLayout.LayoutParams(activeW, activeH))
+        if (landX == null && view.isLandscapeMode) {
+            // Newly placed while in landscape: initialize landscape slot cleanly
+            view.commitGeometry()
+        }
         view.fitInto(container.width, container.height)
         view.reportSizeToProvider(view.layoutParams.width, view.layoutParams.height)
         widgetViews.add(view)
         return view
+    }
+
+    /** Switches all desktop widgets to their independent portrait or landscape profile. */
+    fun onOrientationChanged(landscape: Boolean) {
+        isLandscapeMode = landscape
+        exitEditMode()
+        widgetViews.forEach { view ->
+            view.applyOrientation(landscape, container.width, container.height)
+        }
     }
 
     fun setEditing(view: DesktopWidgetView?) {
@@ -353,6 +407,7 @@ class DesktopWidgetManager(
             val page = renumber(it.page)
             if (page != it.page) {
                 it.page = page
+                if (isLandscapeMode) it.landPage = page else it.portPage = page
                 changed = true
             }
         }
@@ -429,7 +484,20 @@ class DesktopWidgetManager(
     }
 
     private fun currentWidgets(): List<SavedDesktopWidget> = widgetViews.map {
-        SavedDesktopWidget(it.appWidgetId, it.savedX, it.savedY, it.savedWidth, it.savedHeight, it.page, it.opacity)
+        SavedDesktopWidget(
+            appWidgetId = it.appWidgetId,
+            x = it.portX,
+            y = it.portY,
+            width = it.portWidth,
+            height = it.portHeight,
+            page = it.portPage,
+            opacity = it.opacity,
+            landX = it.landX,
+            landY = it.landY,
+            landWidth = it.landWidth,
+            landHeight = it.landHeight,
+            landPage = it.landPage,
+        )
     }
 
     private fun save(widgets: List<SavedDesktopWidget>) {

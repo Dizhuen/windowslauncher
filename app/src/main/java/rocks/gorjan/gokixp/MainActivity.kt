@@ -215,6 +215,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
     private lateinit var cursorEffect: ImageView
     private val cursorHandler = Handler(Looper.getMainLooper())
     private var christmasLightsManager: ChristmasLightsManager? = null
+    private var xpShutdownOverlay: XpShutdownOverlay? = null
     private var snowfallManager: SnowfallManager? = null
     private var taskbarCarsManager: TaskbarCarsManager? = null
     private var desktopDestroyer: DesktopDestroyerApp? = null
@@ -681,6 +682,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         )
         private const val KEY_DESKTOP_ICONS = "desktop_icons"
         private const val KEY_DESKTOP_CURRENT_PAGE = "desktop_current_page"
+        private const val KEY_DESKTOP_CURRENT_PAGE_LAND = "desktop_current_page_land"
         private const val KEY_PINNED_APPS = "pinned_apps"
         private const val KEY_HIDDEN_APPS = "hidden_apps"
 
@@ -1103,29 +1105,12 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
     /**
      * Gets the default wallpaper path for the current theme.
      */
-    private fun getDefaultWallpaperForCurrentTheme(): String {
-        return when (themeManager.getSelectedTheme()) {
-            AppTheme.WindowsClassic -> "wallpapers/Windows ME (m).jpg"
-            AppTheme.WindowsXP -> "wallpapers/Bliss (m).jpg"
-            AppTheme.WindowsVista -> "wallpapers/Windows Vista (m).jpg" // Can be changed to Vista default later
-            AppTheme.Windows7 -> "wallpapers/Windows 7 (m).jpg"
-            // Windows 3.1 came up on a plain grey desktop, with no wallpaper set
-            AppTheme.Windows31 -> "wallpapers/Windows 3.1.png"
-        }
-    }
+    private fun getDefaultWallpaperForCurrentTheme(): String = "wallpapers/Bliss (m).jpg"
 
     /**
-     * Gets the custom icon storage key for the current theme.
+     * Gets the custom icon storage key for Windows XP.
      */
-    private fun getCustomIconKeyForCurrentTheme(): String {
-        return when (themeManager.getSelectedTheme()) {
-            AppTheme.WindowsClassic -> "custom_icons_98"
-            AppTheme.WindowsXP -> "custom_icons"
-            AppTheme.WindowsVista -> "custom_icons_vista"
-            AppTheme.Windows7 -> "custom_icons_7"
-            AppTheme.Windows31 -> "custom_icons_31"
-        }
-    }
+    private fun getCustomIconKeyForCurrentTheme(): String = "custom_icons" 
 
     /**
      * Gets the button background drawable resource for the current theme.
@@ -1668,35 +1653,15 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         val audioContext =
             attributionContext("system")
 
-        // Preload all sounds
+        // Preload Windows XP sounds only
         soundIds[R.raw.startup] = soundPool.load(audioContext, R.raw.startup, 1)
-        soundIds[R.raw.startup_98] = soundPool.load(audioContext, R.raw.startup_98, 1)
-        soundIds[R.raw.startup_95] = soundPool.load(audioContext, R.raw.startup_95, 1)
-        soundIds[R.raw.startup_2000] = soundPool.load(audioContext, R.raw.startup_2000, 1)
-        soundIds[R.raw.startup_vista] = soundPool.load(audioContext, R.raw.startup_vista, 1)
-        soundIds[R.raw.startup_win7] = soundPool.load(audioContext, R.raw.startup_win7, 1)
         soundIds[R.raw.shutdown] = soundPool.load(audioContext, R.raw.shutdown, 1)
-        soundIds[R.raw.shutdown_98] = soundPool.load(audioContext, R.raw.shutdown_98, 1)
-        soundIds[R.raw.shutdown_2000] = soundPool.load(audioContext, R.raw.shutdown_2000, 1)
-        soundIds[R.raw.shutdown_vista] = soundPool.load(audioContext, R.raw.shutdown_vista, 1)
-        soundIds[R.raw.shutdown_win7] = soundPool.load(audioContext, R.raw.shutdown_win7, 1)
         soundIds[R.raw.click] = soundPool.load(audioContext, R.raw.click, 1)
-        soundIds[R.raw.click_vista] = soundPool.load(audioContext, R.raw.click_vista, 1)
         soundIds[R.raw.recycle] = soundPool.load(audioContext, R.raw.recycle, 1)
         soundIds[R.raw.ding] = soundPool.load(audioContext, R.raw.ding, 1)
-        soundIds[R.raw.ding_vista] = soundPool.load(audioContext, R.raw.ding_vista, 1)
-        soundIds[R.raw.ding_win7] = soundPool.load(audioContext, R.raw.ding_win7, 1)
-        soundIds[R.raw.chimes_31] = soundPool.load(audioContext, R.raw.chimes_31, 1)
-        soundIds[R.raw.ding_31] = soundPool.load(audioContext, R.raw.ding_31, 1)
         soundIds[R.raw.bubble] = soundPool.load(audioContext, R.raw.bubble, 1)
-        soundIds[R.raw.bubble_win7] = soundPool.load(audioContext, R.raw.bubble_win7, 1)
-        soundIds[R.raw.recycle_win7] = soundPool.load(audioContext, R.raw.recycle_win7, 1)
         soundIds[R.raw.charge_on] = soundPool.load(audioContext, R.raw.charge_on, 1)
-        soundIds[R.raw.charge_on_vista] = soundPool.load(audioContext, R.raw.charge_on_vista, 1)
-        soundIds[R.raw.charge_on_win7] = soundPool.load(audioContext, R.raw.charge_on_win7, 1)
         soundIds[R.raw.charge_off] = soundPool.load(audioContext, R.raw.charge_off, 1)
-        soundIds[R.raw.charge_off_vista] = soundPool.load(audioContext, R.raw.charge_off_vista, 1)
-        soundIds[R.raw.charge_off_win7] = soundPool.load(audioContext, R.raw.charge_off_win7, 1)
         soundIds[R.raw.num_1] = soundPool.load(audioContext, R.raw.num_1, 1)
         soundIds[R.raw.num_2] = soundPool.load(audioContext, R.raw.num_2, 1)
         soundIds[R.raw.num_3] = soundPool.load(audioContext, R.raw.num_3, 1)
@@ -1711,9 +1676,6 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         soundIds[R.raw.error_xp] = soundPool.load(audioContext, R.raw.error_xp, 1)
         soundIds[R.raw.warning_xp] = soundPool.load(audioContext, R.raw.warning_xp, 1)
         soundIds[R.raw.information_xp] = soundPool.load(audioContext, R.raw.information_xp, 1)
-        soundIds[R.raw.error_win7] = soundPool.load(audioContext, R.raw.error_win7, 1)
-        soundIds[R.raw.warning_win7] = soundPool.load(audioContext, R.raw.warning_win7, 1)
-        soundIds[R.raw.information_win7] = soundPool.load(audioContext, R.raw.information_win7, 1)
         soundIds[R.raw.hearts_glass] = soundPool.load(audioContext, R.raw.hearts_glass, 1)
         soundIds[R.raw.hearts_timpani] = soundPool.load(audioContext, R.raw.hearts_timpani, 1)
 
@@ -1791,18 +1753,9 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         chargingReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
 
-                val currentTheme = themeManager.getSelectedTheme()
                 when (intent?.action) {
-                    Intent.ACTION_POWER_CONNECTED -> playSound(when (currentTheme) {
-                        AppTheme.WindowsVista -> R.raw.charge_on_vista
-                        AppTheme.Windows7 -> R.raw.charge_on_win7
-                        AppTheme.WindowsXP, AppTheme.WindowsClassic, AppTheme.Windows31 -> R.raw.charge_on
-                    })
-                    Intent.ACTION_POWER_DISCONNECTED -> playSound(when (currentTheme) {
-                        AppTheme.WindowsVista -> R.raw.charge_off_vista
-                        AppTheme.Windows7 -> R.raw.charge_off_win7
-                        AppTheme.WindowsXP, AppTheme.WindowsClassic, AppTheme.Windows31 -> R.raw.charge_off
-                    })
+                    Intent.ACTION_POWER_CONNECTED -> playSound(R.raw.charge_on)
+                    Intent.ACTION_POWER_DISCONNECTED -> playSound(R.raw.charge_off)
                 }
             }
         }
@@ -2277,6 +2230,8 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
             
             // Setup profile picture click listener for easter egg sounds
             setupProfilePictureClickListener()
+
+            applyStartMenuHeightForCurrentOrientation()
 
             // Setup shutdown button click (if it exists - only in XP theme)
             val shutdownButton = findViewById<ImageView>(R.id.shutdown_button)
@@ -4481,6 +4436,9 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
                     defaultAppsGate != null -> {
                         Log.d("MainActivity", "Back pressed (modern): held by the default-apps wall")
                     }
+                    xpShutdownOverlay != null -> {
+                        xpShutdownOverlay?.dismiss()
+                    }
                     desktopDestroyer?.onBackPressed() == true -> {
                         Log.d("MainActivity", "Back pressed (modern): handled by Desktop Destroyer")
                     }
@@ -6083,7 +6041,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
     }
 
     private fun playRecycleSound() {
-        playSound(if (themeManager.isWin7Theme()) R.raw.recycle_win7 else R.raw.recycle)
+        playSound(R.raw.recycle)
     }
     
     
@@ -6139,11 +6097,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
 
         // Create and set the content with theme-appropriate layout
         val selectedTheme = themeManager.getSelectedTheme()
-        val contentLayoutResId = when (selectedTheme) {
-            AppTheme.WindowsClassic, AppTheme.Windows31 -> R.layout.icon_selection_content
-            AppTheme.WindowsVista, AppTheme.Windows7 -> R.layout.icon_selection_content_vista
-            AppTheme.WindowsXP -> R.layout.icon_selection_content_xp
-        }
+        val contentLayoutResId = R.layout.icon_selection_content_xp
         val contentView = layoutInflater.inflate(contentLayoutResId, null)
         windowsDialog.setContentView(contentView)
 
@@ -6304,12 +6258,8 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         // Which icons to show: a dropdown of the icon sets, each an asset folder, starting on the
         // current theme's own
         val iconSets = listOf(
-            "Windows 3.1" to "custom_icons_31",
-            "Windows Classic" to "custom_icons_98",
             "Windows XP" to "custom_icons",
-            "Windows Vista" to "custom_icons_vista",
-            "Windows 7" to "custom_icons_7",
-            "Programs" to "custom_icons_programs"
+            "Программы" to "custom_icons_programs"
         )
         val iconSetAdapter = android.widget.ArrayAdapter(
             this, themeManager.getSpinnerItemLayoutRes(selectedTheme), iconSets.map { it.first }
@@ -6361,12 +6311,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
         val selectedTheme = prefs.getString("selected_theme", "Windows XP") ?: "Windows XP"
 
-        // Create and set the content with theme-appropriate layout
-        val contentLayoutResId = if (AppTheme.fromString(selectedTheme).isClassic) {
-            R.layout.icon_selection_content
-        } else {
-            R.layout.icon_selection_content_xp
-        }
+        val contentLayoutResId = R.layout.icon_selection_content_xp
         val contentView = layoutInflater.inflate(contentLayoutResId, null)
         windowsDialog.setContentView(contentView)
 
@@ -10452,38 +10397,8 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
 
         // Determine the layout based on theme and flavor
         val theme = themeManager.getSelectedTheme()
-        val layoutRes = when (theme) {
-            AppTheme.WindowsClassic -> {
-                val flavor = prefs.getString(KEY_START_BANNER_98, "start_banner_98") ?: "start_banner_98"
-                when (flavor) {
-                    "start_banner_95" -> R.layout.program_welcome_95
-                    "start_banner_98" -> R.layout.program_welcome_98
-                    "start_banner_2000" -> R.layout.program_welcome_2000
-                    "start_banner_me" -> R.layout.program_welcome_me
-                    else -> R.layout.program_welcome_98
-                }
-            }
-            AppTheme.WindowsVista, AppTheme.Windows7 -> R.layout.program_welcome_vista
-            AppTheme.WindowsXP -> R.layout.program_welcome_xp
-            // Windows 3.1 had no Welcome screen; it gets its About box
-            AppTheme.Windows31 -> R.layout.program_welcome_31
-        }
-
-        // Create MediaPlayer for welcome sound - choose based on theme
-        val soundRes = when (theme) {
-            AppTheme.WindowsClassic -> {
-                val flavor = prefs.getString(KEY_START_BANNER_98, "start_banner_98") ?: "start_banner_98"
-                when (flavor) {
-                    "start_banner_95", "start_banner_98" -> R.raw.welcome_98
-                    else -> R.raw.welcome
-                }
-            }
-            AppTheme.WindowsVista -> R.raw.welcome_vista
-            // Windows 7 had no welcome music; this is Kalimba, from the Sample Music it shipped.
-            AppTheme.Windows7 -> R.raw.welcome_win7
-            AppTheme.WindowsXP -> R.raw.welcome
-            AppTheme.Windows31 -> R.raw.welcome_win31
-        }
+        val layoutRes = R.layout.program_welcome_xp
+        val soundRes = R.raw.welcome
         val welcomeMediaPlayer = MediaPlayer.create(this, soundRes)
         welcomeMediaPlayer.isLooping = true
         welcomeMediaPlayer.start()
@@ -10502,12 +10417,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         windowsDialog.setContentView(contentView)
 
         // Set window size based on layout
-        val (width, height) = when (layoutRes) {
-            R.layout.program_welcome_xp -> Pair(354, 286)
-            R.layout.program_welcome_vista -> Pair(354, 286)
-            R.layout.program_welcome_31 -> Pair(395, 440)
-            else -> Pair(354, 258)
-        }
+        val (width, height) = Pair(354, 286)
         windowsDialog.setWindowSize(width, height)
 
         // Get reference to the welcome text TextView
@@ -11510,33 +11420,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
             if (playPlus95StartupSound(plus95.slug, plus95.startupAsset)) return
         }
 
-        if(themeManager.getSelectedTheme() is AppTheme.WindowsClassic) {
-            val currentBanner = prefs.getString(KEY_START_BANNER_98, "start_banner_98") ?: "start_banner_98"
-            when (currentBanner) {
-                "start_banner_me", "start_banner_2000" -> {
-                    playSound(R.raw.startup_2000)
-                }
-                "start_banner_95" -> {
-                    playSound(R.raw.startup_95)
-                }
-                else -> {
-                    playSound(R.raw.startup_98)
-                }
-            }
-        }
-        else if(themeManager.getSelectedTheme() is AppTheme.WindowsVista) {
-            playSound(R.raw.startup_vista)
-        }
-        else if(themeManager.getSelectedTheme() is AppTheme.Windows7) {
-            playSound(R.raw.startup_win7)
-        }
-        else if(themeManager.getSelectedTheme() is AppTheme.Windows31) {
-            // WIN.INI's SystemStart in Windows for Workgroups 3.11
-            playSound(R.raw.chimes_31)
-        }
-        else{
-            playSound(R.raw.startup)
-        }
+        playSound(R.raw.startup)
     }
 
     /**
@@ -11577,57 +11461,48 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         if (isStartMenuVisible) {
             hideStartMenu()
         }
-        
-        playShutdownSound()
-        // Delay the screen lock to allow sound to play
-        Handler(Looper.getMainLooper()).postDelayed({
-            // Windows 3.1 dropped back to DOS rather than to a "safe to turn off" screen
-            if(themeManager.getSelectedTheme() is AppTheme.WindowsClassic) {
-                if(isLogoff){
+        if (xpShutdownOverlay != null) return
+
+        val rootContainer = findViewById<ViewGroup>(R.id.root_container) ?: return
+        val desktopTarget = findViewById<View>(R.id.main_background) ?: rootContainer
+
+        val overlay = XpShutdownOverlay(
+            context = this,
+            desktopTarget = desktopTarget,
+            onStandby = {
+                playShutdownSound()
+                Handler(Looper.getMainLooper()).postDelayed({
                     lockScreen()
-                }
-                else {
-                    showSafeToTurnOffScreen()
-                    Handler(Looper.getMainLooper()).postDelayed({
-                        lockScreen()
-                    }, 1500)
-                }
+                }, 650)
+            },
+            onRestart = {
+                playShutdownSound()
+                Handler(Looper.getMainLooper()).postDelayed({
+                    restartLauncher()
+                }, 700)
+            },
+            onDismissed = {
+                xpShutdownOverlay = null
             }
-            else{
-                lockScreen()
-            }
-        }, 1500) // 1 second delay
+        )
+        xpShutdownOverlay = overlay
+        overlay.showIn(rootContainer)
     }
-    
+
+    private fun restartLauncher() {
+        try {
+            val restartIntent = Intent.makeRestartActivityTask(componentName)
+            startActivity(restartIntent)
+            finish()
+            android.os.Process.killProcess(android.os.Process.myPid())
+        } catch (e: Exception) {
+            Log.e("MainActivity", "Failed to restart launcher cleanly, falling back to recreate()", e)
+            recreate()
+        }
+    }
+
     private fun playShutdownSound() {
-        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-        if(themeManager.getSelectedTheme() is AppTheme.WindowsClassic) {
-            val currentBanner = prefs.getString(KEY_START_BANNER_98, "start_banner_98") ?: "start_banner_98"
-            when (currentBanner) {
-                "start_banner_me", "start_banner_2000" -> {
-                    playSound(R.raw.shutdown_2000)
-                }
-                "start_banner_95" -> {
-                    playSound(R.raw.shutdown_98)
-                }
-                else -> {
-                    playSound(R.raw.shutdown_98)
-                }
-            }
-        }
-        else if(themeManager.getSelectedTheme() is AppTheme.WindowsVista) {
-            playSound(R.raw.shutdown_vista)
-        }
-        else if(themeManager.getSelectedTheme() is AppTheme.Windows7) {
-            playSound(R.raw.shutdown_win7)
-        }
-        else if(themeManager.getSelectedTheme() is AppTheme.Windows31) {
-            // SystemExit, the same chimes Windows 3.1 started with
-            playSound(R.raw.chimes_31)
-        }
-        else{
-            playSound(R.raw.shutdown)
-        }
+        playSound(R.raw.shutdown)
     }
 
     private fun showSafeToTurnOffScreen() {
@@ -11907,13 +11782,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
 
     private fun playDingSound() {
         // Bypass mute check since this is specifically for unmute confirmation
-        val ding = when (themeManager.getSelectedTheme()) {
-            AppTheme.WindowsVista -> R.raw.ding_vista
-            AppTheme.Windows7 -> R.raw.ding_win7
-            AppTheme.WindowsXP, AppTheme.WindowsClassic -> R.raw.ding
-            AppTheme.Windows31 -> R.raw.ding_31
-        }
-        playSound(ding, bypassMute = true)
+        playSound(R.raw.ding, bypassMute = true)
 
     }
 
@@ -13254,10 +13123,11 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         val iconHeightDp = 90f // Icon height in dp
         val iconHeightPx = iconHeightDp * resources.displayMetrics.density
 
-        // Account for taskbar and top margin
-        val taskbarHeightPx = 70 * resources.displayMetrics.density
-        val topMarginPx = 60 * resources.displayMetrics.density
-        val usableHeight = containerHeight - taskbarHeightPx - topMarginPx
+        // Account for taskbar and top margin (compact vertical margins in landscape)
+        val isLand = targetOrientation == ScreenOrientation.LANDSCAPE
+        val taskbarHeightPx = (if (isLand) 48f else 70f) * resources.displayMetrics.density
+        val topMarginPx = (if (isLand) 10f else 60f) * resources.displayMetrics.density
+        val usableHeight = (containerHeight - taskbarHeightPx - topMarginPx).coerceAtLeast(iconHeightPx)
 
         // Calculate how many icons fit vertically
         val rows = (usableHeight / iconHeightPx).toInt()
@@ -13292,9 +13162,10 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         val containerWidth = desktopContainer.width.toFloat()
         val containerHeight = desktopContainer.height.toFloat()
 
-        val taskbarHeightPx = 70 * resources.displayMetrics.density
-        val topMarginPx = 60 * resources.displayMetrics.density
-        val usableHeight = containerHeight - taskbarHeightPx - topMarginPx
+        val isLand = orientation == ScreenOrientation.LANDSCAPE
+        val taskbarHeightPx = (if (isLand) 48f else 70f) * resources.displayMetrics.density
+        val topMarginPx = (if (isLand) 10f else 60f) * resources.displayMetrics.density
+        val usableHeight = (containerHeight - taskbarHeightPx - topMarginPx).coerceAtLeast(1f)
 
         val cellWidth = containerWidth / columns
         val cellHeight = usableHeight / calculateGridRows(orientation)
@@ -13509,7 +13380,12 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
     private fun setupDesktopPages() {
         val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
         // Clamped to the desktops there are once the icons are loaded
-        currentDesktopPage = prefs.getInt(KEY_DESKTOP_CURRENT_PAGE, 0).coerceAtLeast(0)
+        val pageKey = if (getCurrentOrientation() == ScreenOrientation.LANDSCAPE) {
+            KEY_DESKTOP_CURRENT_PAGE_LAND
+        } else {
+            KEY_DESKTOP_CURRENT_PAGE
+        }
+        currentDesktopPage = prefs.getInt(pageKey, 0).coerceAtLeast(0)
         desktopPagePosition = currentDesktopPage.toFloat()
 
         // Every icon and widget is drawn on its own page the moment it is put on the desktop,
@@ -13584,8 +13460,13 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
     }
 
     private fun saveDesktopPageState() {
+        val pageKey = if (getCurrentOrientation() == ScreenOrientation.LANDSCAPE) {
+            KEY_DESKTOP_CURRENT_PAGE_LAND
+        } else {
+            KEY_DESKTOP_CURRENT_PAGE
+        }
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit {
-            putInt(KEY_DESKTOP_CURRENT_PAGE, currentDesktopPage)
+            putInt(pageKey, currentDesktopPage)
         }
     }
 
@@ -13857,9 +13738,10 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         val containerWidth = desktopContainer.width.toFloat()
         val containerHeight = desktopContainer.height.toFloat()
 
-        val taskbarHeightPx = 70 * resources.displayMetrics.density
-        val topMarginPx = 60 * resources.displayMetrics.density
-        val usableHeight = containerHeight - taskbarHeightPx - topMarginPx
+        val isLand = getCurrentOrientation() == ScreenOrientation.LANDSCAPE
+        val taskbarHeightPx = (if (isLand) 48f else 70f) * resources.displayMetrics.density
+        val topMarginPx = (if (isLand) 10f else 60f) * resources.displayMetrics.density
+        val usableHeight = (containerHeight - taskbarHeightPx - topMarginPx).coerceAtLeast(1f)
 
         val cellWidth = containerWidth / columns
         val cellHeight = usableHeight / rows
@@ -14379,31 +14261,101 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
             pendingResumeRunnable?.let { lifecycleHandler.postDelayed(it, 200L) }
                                                                           }
 
+    private fun applyStartMenuHeightForCurrentOrientation() {
+        val startMenuContent = findViewById<View>(R.id.start_menu_content) ?: return
+        val screenHeight = resources.displayMetrics.heightPixels
+        val density = resources.displayMetrics.density
+        val maxHeight = (screenHeight - (84f * density)).toInt().coerceAtLeast((240f * density).toInt())
+        val targetHeight = minOf((600f * density).toInt(), maxHeight)
+        val lp = startMenuContent.layoutParams
+        if (lp != null && lp.height != targetHeight) {
+            lp.height = targetHeight
+            startMenuContent.layoutParams = lp
+        }
+    }
+
+    private fun applyDesktopProfileForOrientation(orientation: ScreenOrientation) {
+        val isLand = orientation == ScreenOrientation.LANDSCAPE
+        val w = desktopContainer.width
+        val h = desktopContainer.height
+        if (w <= 0 || h <= 0) return
+
+        // Close transient overlays that may not fit new orientation
+        if (isStartMenuVisible) hideStartMenu()
+        if (::speechBubbleView.isInitialized && speechBubbleView.visibility == View.VISIBLE) {
+            speechBubbleView.visibility = View.GONE
+        }
+        applyStartMenuHeightForCurrentOrientation()
+
+        // 1. Restore saved desktop page for this orientation
+        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        val pageKey = if (isLand) KEY_DESKTOP_CURRENT_PAGE_LAND else KEY_DESKTOP_CURRENT_PAGE
+        currentDesktopPage = prefs.getInt(pageKey, 0).coerceAtLeast(0)
+        desktopPagePosition = currentDesktopPage.toFloat()
+
+        // 2. Icons: restore independent portrait/landscape grid indices & pages
+        positionIconsFromGridIndices()
+        reflowIconsWithoutPosition()
+        saveDesktopIcons()
+
+        // 3. Widgets: switch to independent portrait/landscape widget profile
+        if (::desktopWidgetManager.isInitialized) {
+            desktopWidgetManager.onOrientationChanged(isLand)
+        }
+
+        // 4. Quick Glance: switch to independent portrait/landscape position
+        if (::quickGlanceWidget.isInitialized) {
+            quickGlanceWidget.restorePositionForOrientation(isLand, w, h)
+        }
+
+        // 5. Desktop Agent: switch to independent portrait/landscape position
+        if (::agentView.isInitialized) {
+            agentView.restorePositionForOrientation(isLand, w, h)
+        }
+
+        // 6. Clamp page & reapply horizontal shifts for all desktop children
+        val maxPage = (visibleDesktopPageCount() - 1).coerceAtLeast(0)
+        if (currentDesktopPage > maxPage) {
+            currentDesktopPage = maxPage
+            desktopPagePosition = currentDesktopPage.toFloat()
+        }
+        applyDesktopPageShifts()
+        updateDesktopPageIndicator()
+        refreshDesktopIcons()
+    }
+
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
 
         val newOrientation = getCurrentOrientation()
+        val expectLandscape = newOrientation == ScreenOrientation.LANDSCAPE
         Log.d("MainActivity", "Configuration changed to: $newOrientation")
 
-        // The wallpaper and any open floating windows re-fit themselves via OnLayoutChangeListeners
-        // (see applyWallpaperDrawable and WindowsDialog.setupDialogLayout) once their views are
-        // re-laid-out for the new size, so neither needs handling here.
+        val listener = object : android.view.ViewTreeObserver.OnGlobalLayoutListener {
+            override fun onGlobalLayout() {
+                val w = desktopContainer.width
+                val h = desktopContainer.height
+                if (w > 0 && h > 0 && (w > h) == expectLandscape) {
+                    desktopContainer.viewTreeObserver.removeOnGlobalLayoutListener(this)
+                    applyDesktopProfileForOrientation(newOrientation)
+                }
+            }
+        }
+        desktopContainer.viewTreeObserver.addOnGlobalLayoutListener(listener)
+        // Safety fallback in case layout already matched or square foldable screen
+        desktopContainer.postDelayed({
+            desktopContainer.viewTreeObserver.removeOnGlobalLayoutListener(listener)
+            applyDesktopProfileForOrientation(newOrientation)
+        }, 180)
+    }
 
-        // Post to ensure container has updated dimensions
-        desktopContainer.post {
-            // Position icons based on grid indices for new orientation
-            positionIconsFromGridIndices()
-
-            // Reflow any icons without position in new orientation
-            reflowIconsWithoutPosition()
-
-            // Save after reflow
-            saveDesktopIcons()
-
-            // Force refresh to show new positions
-            desktopContainer.postDelayed({
-                refreshDesktopIcons()
-            }, 100)
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+            try {
+                com.bumptech.glide.Glide.get(this).clearMemory()
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -16007,7 +15959,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         Log.d("MainActivity", "Applying Windows 98 theme")
 
         // Swap to Windows 98 taskbar layout
-        swapTaskbarLayout(R.layout.taskbar_98)
+        swapTaskbarLayout(R.layout.taskbar_xp)
 
         // Set up system tray toggle after layout is loaded; it restores the saved visibility
         setupSystemTrayToggle()
@@ -16043,7 +15995,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
 
         // The row of minimized icons along the bottom of the desktop. It has no tray, so the
         // tray toggle is not set up.
-        swapTaskbarLayout(R.layout.taskbar_31)
+        swapTaskbarLayout(R.layout.taskbar_xp)
         findViewById<View>(R.id.win31_progman_label)?.setOnClickListener {
             playClickSound()
             toggleStartMenu()
@@ -16106,7 +16058,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         Log.d("MainActivity", "Applying Windows Vista theme")
 
         // Swap to Windows Vista taskbar layout
-        swapTaskbarLayout(R.layout.taskbar_vista)
+        swapTaskbarLayout(R.layout.taskbar_xp)
 
         // Apply blur effect to taskbar background (API 31+)
 //        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
@@ -17084,7 +17036,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
         }
         notificationHandler.postDelayed(notificationHideRunnable!!, 7000)
 
-        playSound(if (themeManager.isWin7Theme()) R.raw.bubble_win7 else R.raw.bubble)
+        playSound(R.raw.bubble)
     }
 
     /**

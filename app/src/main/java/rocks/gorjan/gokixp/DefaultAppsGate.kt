@@ -63,12 +63,7 @@ class DefaultAppsGate(
         setPadding(0, margin, 0, margin)
 
         val themeManager = (context as? MainActivity)?.themeManager
-        val chromeRes = themeManager?.getDialogLayoutRes(theme) ?: when (theme) {
-            AppTheme.WindowsClassic -> R.layout.windows_dialog_content_98
-            AppTheme.WindowsVista -> R.layout.windows_dialog_content_vista
-            AppTheme.Windows7 -> R.layout.windows_dialog_content_win7
-            else -> R.layout.windows_dialog_content_xp
-        }
+        val chromeRes = themeManager?.getDialogLayoutRes(theme) ?: R.layout.windows_dialog_content_xp
 
         // The chrome comes wrapped in a full-screen overlay that a floating window is
         // positioned inside by hand. This one never moves, so the window is lifted out of

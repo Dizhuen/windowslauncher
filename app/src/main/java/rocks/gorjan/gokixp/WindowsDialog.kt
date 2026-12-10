@@ -180,19 +180,7 @@ class WindowsDialog @JvmOverloads constructor(
         val dialogLayoutResId = if (mainActivity != null) {
             mainActivity.themeManager.getDialogLayoutRes(currentTheme)
         } else {
-            // Fallback if not in MainActivity context
-            if (currentTheme is AppTheme.Windows31) {
-                R.layout.windows_dialog_content_31
-            } else if (currentTheme is AppTheme.WindowsClassic) {
-                R.layout.windows_dialog_content_98
-            } else if (currentTheme is AppTheme.Windows7) {
-                R.layout.windows_dialog_content_win7
-            } else if (currentTheme.isAero){
-                R.layout.windows_dialog_content_vista
-            }
-            else {
-                R.layout.windows_dialog_content_xp
-            }
+            R.layout.windows_dialog_content_xp
         }
 
         val dialogLayout = LayoutInflater.from(context).inflate(dialogLayoutResId, this, true)

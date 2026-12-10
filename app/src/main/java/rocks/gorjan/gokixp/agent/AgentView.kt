@@ -57,6 +57,11 @@ class AgentView @JvmOverloads constructor(
     // SharedPreferences keys - use MainActivity.PREFS_NAME for consistency
     private val KEY_AGENT_X = "agent_x"
     private val KEY_AGENT_Y = "agent_y"
+    private val KEY_AGENT_X_LAND = "agent_x_land"
+    private val KEY_AGENT_Y_LAND = "agent_y_land"
+
+    private fun isLandscape(): Boolean =
+        resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     private val KEY_CURRENT_AGENT = "current_agent_id"
     
     // Callback for speech events
@@ -328,8 +333,11 @@ class AgentView @JvmOverloads constructor(
                 }
                 
                 if (isDragging) {
-                    x = initialX + deltaX
-                    y = initialY + deltaY
+                    val parentView = parent as? View
+                    val maxX = if (parentView != null && parentView.width > 0) (parentView.width - width).coerceAtLeast(0).toFloat() else Float.MAX_VALUE
+                    val maxY = if (parentView != null && parentView.height > 0) (parentView.height - height).coerceAtLeast(0).toFloat() else Float.MAX_VALUE
+                    x = (initialX + deltaX).coerceIn(0f, maxX)
+                    y = (initialY + deltaY).coerceIn(0f, maxY)
                 }
                 return true
             }
@@ -361,25 +369,40 @@ class AgentView @JvmOverloads constructor(
     
     fun savePosition() {
         val prefs = context.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
+        val land = isLandscape()
         prefs.edit().apply {
-            putFloat(KEY_AGENT_X, x)
-            putFloat(KEY_AGENT_Y, y)
+            putFloat(if (land) KEY_AGENT_X_LAND else KEY_AGENT_X, x)
+            putFloat(if (land) KEY_AGENT_Y_LAND else KEY_AGENT_Y, y)
             apply()
         }
-        Log.d("AgentView", "Saved agent position: x=$x, y=$y")
+        Log.d("AgentView", "Saved agent position (landscape=$land): x=$x, y=$y")
     }
-    
+
     fun restorePosition() {
+        val parentView = parent as? View
+        restorePositionForOrientation(isLandscape(), parentView?.width ?: 0, parentView?.height ?: 0)
+    }
+
+    fun restorePositionForOrientation(landscape: Boolean, containerWidth: Int, containerHeight: Int) {
         val prefs = context.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
-        val savedX = prefs.getSafeFloat(KEY_AGENT_X, -1f)
-        val savedY = prefs.getSafeFloat(KEY_AGENT_Y, -1f)
-        
+        val savedX = prefs.getSafeFloat(if (landscape) KEY_AGENT_X_LAND else KEY_AGENT_X, -1f)
+        val savedY = prefs.getSafeFloat(if (landscape) KEY_AGENT_Y_LAND else KEY_AGENT_Y, -1f)
+
+        val w = if (width > 0) width else (layoutParams?.width?.takeIf { it > 0 } ?: 0)
+        val h = if (height > 0) height else (layoutParams?.height?.takeIf { it > 0 } ?: 0)
+        val maxX = if (containerWidth > 0) (containerWidth - w).coerceAtLeast(0).toFloat() else Float.MAX_VALUE
+        val maxY = if (containerHeight > 0) (containerHeight - h).coerceAtLeast(0).toFloat() else Float.MAX_VALUE
+
         if (savedX >= 0 && savedY >= 0) {
-            x = savedX
-            y = savedY
-            Log.d("AgentView", "Restored agent position: x=$savedX, y=$savedY")
-        } else {
-            Log.d("AgentView", "No saved position found, using default placement")
+            x = savedX.coerceIn(0f, maxX)
+            y = savedY.coerceIn(0f, maxY)
+            Log.d("AgentView", "Restored agent position (landscape=$landscape): x=$x, y=$y")
+        } else if (landscape && containerWidth > 0 && containerHeight > 0) {
+            val density = resources.displayMetrics.density
+            val margin = 16f * density
+            val taskbarClearance = 56f * density
+            x = (containerWidth - w - margin).coerceIn(0f, maxX)
+            y = (containerHeight - h - taskbarClearance).coerceIn(0f, maxY)
         }
     }
 

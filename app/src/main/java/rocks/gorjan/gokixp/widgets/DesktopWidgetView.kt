@@ -76,25 +76,77 @@ class DesktopWidgetView(
     var savedWidth = 0
     var savedHeight = 0
 
-    /** Takes what's on screen now as the user's chosen geometry. */
+    /** Independent portrait geometry. */
+    var portX = 0f
+    var portY = 0f
+    var portWidth = 0
+    var portHeight = 0
+    var portPage = 0
+
+    /** Independent landscape geometry (null until initialized or edited in landscape). */
+    var landX: Float? = null
+    var landY: Float? = null
+    var landWidth: Int? = null
+    var landHeight: Int? = null
+    var landPage: Int? = null
+
+    var isLandscapeMode = false
+
+    /** Takes what's on screen now as the user's chosen geometry for the active orientation only. */
     fun commitGeometry() {
         savedX = x
         savedY = y
         savedWidth = layoutParams.width
         savedHeight = layoutParams.height
+        if (isLandscapeMode) {
+            landX = savedX
+            landY = savedY
+            landWidth = savedWidth
+            landHeight = savedHeight
+            landPage = page
+        } else {
+            portX = savedX
+            portY = savedY
+            portWidth = savedWidth
+            portHeight = savedHeight
+            portPage = page
+        }
+    }
+
+    /** Switches active geometry between portrait and landscape without altering the other profile. */
+    fun applyOrientation(landscape: Boolean, desktopWidth: Int, desktopHeight: Int) {
+        isLandscapeMode = landscape
+        if (landscape) {
+            val lw = landWidth ?: portWidth
+            val lh = landHeight ?: portHeight
+            val lx = landX ?: portX
+            val ly = landY ?: portY
+            page = landPage ?: portPage
+            savedX = lx
+            savedY = ly
+            savedWidth = lw
+            savedHeight = lh
+        } else {
+            page = portPage
+            savedX = portX
+            savedY = portY
+            savedWidth = portWidth
+            savedHeight = portHeight
+        }
+        fitInto(desktopWidth, desktopHeight)
     }
 
     /** Lays the widget out from its saved geometry, fitted inside a desktop of the given size. */
     fun fitInto(desktopWidth: Int, desktopHeight: Int) {
         if (desktopWidth <= 0 || desktopHeight <= 0) return
-        val width = savedWidth.coerceAtMost(desktopWidth)
-        val height = savedHeight.coerceAtMost(desktopHeight)
+        val width = savedWidth.coerceAtLeast(1).coerceAtMost(desktopWidth)
+        val height = savedHeight.coerceAtLeast(1).coerceAtMost(desktopHeight)
         if (width != layoutParams.width || height != layoutParams.height) {
             applySize(width, height)
             reportSizeToProvider(width, height)
         }
-        x = savedX.coerceIn(0f, (desktopWidth - width).toFloat())
-        y = savedY.coerceIn(0f, (desktopHeight - height).toFloat())
+        x = savedX.coerceIn(0f, (desktopWidth - width).coerceAtLeast(0).toFloat())
+        y = savedY.coerceIn(0f, (desktopHeight - height).coerceAtLeast(0).toFloat())
     }
 
     private val density = resources.displayMetrics.density

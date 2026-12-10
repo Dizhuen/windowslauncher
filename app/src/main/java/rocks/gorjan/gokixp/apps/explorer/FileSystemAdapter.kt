@@ -175,7 +175,7 @@ class FileSystemAdapter(
      */
     private fun getWin31View(position: Int, item: FileSystemItem, convertView: View?, parent: ViewGroup?): View {
         val row = convertView?.takeIf { it.getTag(R.id.fm_name) == WIN31_ROW }
-            ?: LayoutInflater.from(context).inflate(R.layout.file_list_item_31, parent, false).also {
+            ?: LayoutInflater.from(context).inflate(R.layout.app_list_item, parent, false).also {
                 it.setTag(R.id.fm_name, WIN31_ROW)
             }
         val iconRes = when {

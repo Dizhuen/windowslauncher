@@ -42,6 +42,11 @@ class QuickGlanceWidget @JvmOverloads constructor(
     // SharedPreferences keys for position and settings - use MainActivity.PREFS_NAME for consistency
     private val KEY_WIDGET_X = "widget_x"
     private val KEY_WIDGET_Y = "widget_y"
+    private val KEY_WIDGET_X_LAND = "widget_x_land"
+    private val KEY_WIDGET_Y_LAND = "widget_y_land"
+
+    private fun isLandscape(): Boolean =
+        resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     private val KEY_SHOW_CALENDAR_EVENTS = "show_calendar_events"
     private val KEY_ALIGN_RIGHT = "quick_glance_align_right"
 
@@ -340,25 +345,41 @@ class QuickGlanceWidget @JvmOverloads constructor(
     
     private fun savePosition() {
         val prefs = context.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
+        val land = isLandscape()
         prefs.edit().apply {
-            putFloat(KEY_WIDGET_X, x)
-            putFloat(KEY_WIDGET_Y, y)
+            putFloat(if (land) KEY_WIDGET_X_LAND else KEY_WIDGET_X, x)
+            putFloat(if (land) KEY_WIDGET_Y_LAND else KEY_WIDGET_Y, y)
             apply()
         }
-        Log.d("QuickGlanceWidget", "Saved Quick Glance position: x=$x, y=$y")
+        Log.d("QuickGlanceWidget", "Saved Quick Glance position (landscape=$land): x=$x, y=$y")
     }
-    
+
     fun restorePosition() {
+        val parentView = parent as? View
+        restorePositionForOrientation(isLandscape(), parentView?.width ?: 0, parentView?.height ?: 0)
+    }
+
+    fun restorePositionForOrientation(landscape: Boolean, containerWidth: Int, containerHeight: Int) {
         val prefs = context.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
-        val savedX = prefs.getSafeFloat(KEY_WIDGET_X, -1f)
-        val savedY = prefs.getSafeFloat(KEY_WIDGET_Y, -1f)
-        
+        val savedX = prefs.getSafeFloat(if (landscape) KEY_WIDGET_X_LAND else KEY_WIDGET_X, -1f)
+        val savedY = prefs.getSafeFloat(if (landscape) KEY_WIDGET_Y_LAND else KEY_WIDGET_Y, -1f)
+
+        val w = if (width > 0) width else (layoutParams?.width?.takeIf { it > 0 } ?: 0)
+        val h = if (height > 0) height else (layoutParams?.height?.takeIf { it > 0 } ?: 0)
+        val maxX = if (containerWidth > 0) (containerWidth - w).coerceAtLeast(0).toFloat() else Float.MAX_VALUE
+        val maxY = if (containerHeight > 0) (containerHeight - h).coerceAtLeast(0).toFloat() else Float.MAX_VALUE
+
         if (savedX >= 0 && savedY >= 0) {
-            x = savedX
-            y = savedY
-            Log.d("QuickGlanceWidget", "Restored Quick Glance position: x=$savedX, y=$savedY")
-        } else {
-            Log.d("QuickGlanceWidget", "No saved position found, using default placement")
+            x = savedX.coerceIn(0f, maxX)
+            y = savedY.coerceIn(0f, maxY)
+            Log.d("QuickGlanceWidget", "Restored Quick Glance position (landscape=$landscape): x=$x, y=$y")
+        } else if (landscape && containerWidth > 0 && containerHeight > 0) {
+            val density = resources.displayMetrics.density
+            val margin = 12f * density
+            val defaultX = if (isAlignRightEnabled()) (containerWidth - w - margin).coerceAtLeast(0f) else margin
+            val defaultY = margin
+            x = defaultX.coerceIn(0f, maxX)
+            y = defaultY.coerceIn(0f, maxY)
         }
     }
     

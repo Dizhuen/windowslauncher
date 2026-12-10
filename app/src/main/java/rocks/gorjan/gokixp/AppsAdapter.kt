@@ -92,7 +92,7 @@ class AppsAdapter(
         if (isWin31) R.color.win31_icon_title_text else R.color.context_menu_text_selector
 
     private val itemLayoutRes: Int
-        get() = if (isWin31) R.layout.app_grid_item_31 else R.layout.app_list_item
+        get() = R.layout.app_list_item
 
     /** Whether the item at [position] is a separator, which spans a whole row of a grid. */
     fun isSeparator(position: Int): Boolean = filteredItems.getOrNull(position) is String

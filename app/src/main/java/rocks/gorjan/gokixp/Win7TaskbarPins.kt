@@ -111,7 +111,7 @@ class Win7TaskbarPins(private val activity: MainActivity) {
             Log.w(TAG, "Leaving out pin with no icon (uninstalled?): $program")
             return null
         }
-        val button = LayoutInflater.from(activity).inflate(R.layout.taskbar_button_win7, strip, false)
+        val button = LayoutInflater.from(activity).inflate(R.layout.taskbar_button_xp, strip, false)
         button.setBackgroundResource(R.drawable.taskbar_pin_win7_bg)
         button.findViewById<ImageView>(R.id.taskbar_button_icon).setImageDrawable(icon)
         button.contentDescription = program
