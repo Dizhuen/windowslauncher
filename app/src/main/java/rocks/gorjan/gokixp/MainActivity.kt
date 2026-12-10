@@ -7796,7 +7796,8 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
 
         agentAiSpeakCheckbox.setOnCheckedChangeListener { _, isChecked ->
             AgentAiSettings.setReadAloud(this, isChecked)
-
+        }
+        
         agentAiModelSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: android.widget.AdapterView<*>, view: View?, position: Int, id: Long) {
                 if (isUpdatingModelUi) return
@@ -7885,7 +7886,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
                 TtsSettings.setVoice(this@MainActivity, currentTtsEngine, currentVoiceOptions[position].id)
             }
             override fun onNothingSelected(parent: android.widget.AdapterView<*>) {}
-        }        }
+        }
 
         // Set up Show Quick Glance checkbox
         showQuickGlanceCheckbox.isChecked = isQuickGlanceVisible()
