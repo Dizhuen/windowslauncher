@@ -1,0 +1,973 @@
+diff --git a/app/src/main/java/rocks/gorjan/gokixp/MainActivity.kt b/app/src/main/java/rocks/gorjan/gokixp/MainActivity.kt
+index 4c36d5a..865e567 100644
+--- a/app/src/main/java/rocks/gorjan/gokixp/MainActivity.kt
++++ b/app/src/main/java/rocks/gorjan/gokixp/MainActivity.kt
+@@ -51,7 +51,6 @@ import androidx.core.view.WindowCompat
+ import androidx.recyclerview.widget.GridLayoutManager
+ import androidx.recyclerview.widget.LinearLayoutManager
+ import androidx.recyclerview.widget.RecyclerView
+-import rocks.gorjan.gokixp.databinding.ActivityMainBinding
+ import java.text.SimpleDateFormat
+ import java.util.*
+ import com.google.gson.Gson
+@@ -141,7 +140,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+     val drawableManager by lazy { DrawableManager(this) }
+     private val themeAwareComponents = mutableListOf<ThemeAware>()
+ 
+-    private lateinit var binding: ActivityMainBinding
++    private val soundExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
+     private lateinit var dateDay: TextView
+     private lateinit var dateOrdinal: TextView
+     private lateinit var clockTime: TextView
+@@ -268,9 +267,6 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+     lateinit var floatingWindowManager: FloatingWindowManager
+         private set
+ 
+-    /** The Windows 7 superbar's pins; null under every other theme. */
+-    var win7TaskbarPins: Win7TaskbarPins? = null
+-        private set
+     private var iconInMoveMode: DesktopIconView? = null
+     private val customIconMappings = mutableMapOf<String, String>() // packageName -> customIconPath
+     private val customNameMappings = mutableMapOf<String, String>() // packageName -> customName
+@@ -973,9 +969,6 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+         prefs.edit { putString(ThemeManager.KEY_PLUS95_THEME, slug) }
+ 
+         // Release any cached click player since the active sound may have changed
+-        plus95ClickPlayer?.release()
+-        plus95ClickPlayer = null
+-        plus95ClickPlayerKey = null
+ 
+         val plus95 = themeManager.getActivePlus95()
+ 
+@@ -1007,10 +1000,6 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+         val root = findViewById<View>(R.id.main_background)
+         if (root != null) applyPlus95MenuColor(root, targetColor)
+ 
+-        // Announce the newly applied theme with its startup sound (start.ogg), if it ships one.
+-        if (plus95 != null && plus95.startupAsset != null) {
+-            playPlus95StartupSound(plus95.slug, plus95.startupAsset)
+-        }
+     }
+ 
+     /**
+@@ -1185,15 +1174,14 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+         }
+         instance = this
+ 
+-        binding = ActivityMainBinding.inflate(layoutInflater)
+-        setContentView(binding.root)
++        setContentView(R.layout.activity_main)
+         keepStartMenuOnScreen()
+ 
+         // Get SharedPreferences for onCreate initialization
+         val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+ 
+         // Initialize screensaver manager
+-        screensaverManager = ScreensaverManager(this, binding.root) {
++        screensaverManager = ScreensaverManager(this, findViewById(R.id.root_container)) {
+             savedScreensaverId() to prefs.safeGetInt(KEY_SCREENSAVER_TIMEOUT, DEFAULT_SCREENSAVER_TIMEOUT)
+                 .coerceIn(SCREENSAVER_TIMEOUT_RANGE)
+         }
+@@ -1457,8 +1445,6 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+         
+         // Time display opens the default clock app (the Date/Time window is still in the Start menu)
+         clockTime.setOnClickListener { openDefaultClockApp() }
+-        // On 3.1 the clock is a minimized icon, so tapping its picture should open the clock too
+-        findViewById<View>(R.id.win31_clock_icon)?.setOnClickListener { openDefaultClockApp() }
+         
+         // Shutdown button will be set up after theme layout is loaded in setupStartMenu()
+ 
+@@ -1653,35 +1639,27 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+         val audioContext =
+             attributionContext("system")
+ 
+-        // Preload Windows XP sounds only
++        // Load critical startup/click sounds immediately; preload the rest off the UI thread
+         soundIds[R.raw.startup] = soundPool.load(audioContext, R.raw.startup, 1)
+-        soundIds[R.raw.shutdown] = soundPool.load(audioContext, R.raw.shutdown, 1)
+         soundIds[R.raw.click] = soundPool.load(audioContext, R.raw.click, 1)
+-        soundIds[R.raw.recycle] = soundPool.load(audioContext, R.raw.recycle, 1)
+-        soundIds[R.raw.ding] = soundPool.load(audioContext, R.raw.ding, 1)
+-        soundIds[R.raw.bubble] = soundPool.load(audioContext, R.raw.bubble, 1)
+-        soundIds[R.raw.charge_on] = soundPool.load(audioContext, R.raw.charge_on, 1)
+-        soundIds[R.raw.charge_off] = soundPool.load(audioContext, R.raw.charge_off, 1)
+-        soundIds[R.raw.num_1] = soundPool.load(audioContext, R.raw.num_1, 1)
+-        soundIds[R.raw.num_2] = soundPool.load(audioContext, R.raw.num_2, 1)
+-        soundIds[R.raw.num_3] = soundPool.load(audioContext, R.raw.num_3, 1)
+-        soundIds[R.raw.num_4] = soundPool.load(audioContext, R.raw.num_4, 1)
+-        soundIds[R.raw.num_5] = soundPool.load(audioContext, R.raw.num_5, 1)
+-        soundIds[R.raw.num_6] = soundPool.load(audioContext, R.raw.num_6, 1)
+-        soundIds[R.raw.num_7] = soundPool.load(audioContext, R.raw.num_7, 1)
+-        soundIds[R.raw.num_8] = soundPool.load(audioContext, R.raw.num_8, 1)
+-        soundIds[R.raw.num_9] = soundPool.load(audioContext, R.raw.num_9, 1)
+-        soundIds[R.raw.num_other] = soundPool.load(audioContext, R.raw.num_other, 1)
+-        soundIds[R.raw.youve_got_mail] = soundPool.load(audioContext, R.raw.youve_got_mail, 1)
+-        soundIds[R.raw.error_xp] = soundPool.load(audioContext, R.raw.error_xp, 1)
+-        soundIds[R.raw.warning_xp] = soundPool.load(audioContext, R.raw.warning_xp, 1)
+-        soundIds[R.raw.information_xp] = soundPool.load(audioContext, R.raw.information_xp, 1)
+-        soundIds[R.raw.hearts_glass] = soundPool.load(audioContext, R.raw.hearts_glass, 1)
+-        soundIds[R.raw.hearts_timpani] = soundPool.load(audioContext, R.raw.hearts_timpani, 1)
+-
+-        // Preload egg sounds
+-        for (resourceId in eggSounds) {
+-            soundIds[resourceId] = soundPool.load(audioContext, resourceId, 1)
++        val deferredSounds = intArrayOf(
++            R.raw.shutdown, R.raw.recycle, R.raw.ding, R.raw.bubble,
++            R.raw.charge_on, R.raw.charge_off,
++            R.raw.num_1, R.raw.num_2, R.raw.num_3, R.raw.num_4, R.raw.num_5,
++            R.raw.num_6, R.raw.num_7, R.raw.num_8, R.raw.num_9, R.raw.num_other,
++            R.raw.youve_got_mail, R.raw.error_xp, R.raw.warning_xp, R.raw.information_xp,
++            R.raw.hearts_glass, R.raw.hearts_timpani
++        )
++        soundExecutor.execute {
++            try {
++                for (resId in deferredSounds) {
++                    soundIds[resId] = soundPool.load(audioContext, resId, 1)
++                }
++                for (resourceId in eggSounds) {
++                    soundIds[resourceId] = soundPool.load(audioContext, resourceId, 1)
++                }
++            } catch (_: Exception) {
++            }
+         }
+         
+         Log.d("MainActivity", "SoundPool initialized with ${soundIds.size} sounds")
+@@ -1697,17 +1675,13 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+         try {
+             val soundId = soundIds[soundResourceId]
+             if (soundId != null) {
+-                // Play sound asynchronously to avoid blocking UI
+-                Thread {
++                soundExecutor.execute {
+                     try {
+-                        val streamId = soundPool.play(soundId, 1f, 1f, 1, 0, 1.0f)
+-                        if (streamId == 0) {
+-                            Log.e("MainActivity", "Failed to play sound resource $soundResourceId (may not be loaded yet)")
+-                        }
++                        soundPool.play(soundId, 1f, 1f, 1, 0, 1.0f)
+                     } catch (e: Exception) {
+-                        Log.e("MainActivity", "Error in sound playback thread for resource $soundResourceId", e)
++                        Log.e("MainActivity", "Error in sound playback for resource $soundResourceId", e)
+                     }
+-                }.start()
++                }
+             } else {
+                 Log.w("MainActivity", "Sound resource $soundResourceId not found in preloaded sounds playing")
+             }
+@@ -2239,15 +2213,6 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+                 handleShutdown()
+             }
+ 
+-            // Setup shutdown item click (if it exists - only in Windows 98 theme)
+-            val shutdownItem = findViewById<LinearLayout>(R.id.shutdown_item)
+-            shutdownItem?.setOnClickListener {
+-                handleShutdown()
+-            }
+-            val logoffItem = findViewById<LinearLayout>(R.id.logoff_item)
+-            logoffItem?.setOnClickListener {
+-                handleShutdown(isLogoff = true)
+-            }
+ 
+             val settingsItem = findViewById<LinearLayout>(R.id.settings_item)
+             settingsItem?.setOnClickListener {
+@@ -2268,8 +2233,6 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+                 checkForUpdates(true)
+             }
+ 
+-            if (selectedTheme is AppTheme.Windows7) setupWin7StartMenuLinks()
+-            if (selectedTheme is AppTheme.Windows31) setupWin31ProgramManager()
+ 
+             // Setup XP/Vista-specific All Programs toggle
+             if (!selectedTheme.isClassic) {
+@@ -2378,60 +2341,6 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+      * stay as unwired as every link in Vista's baked column. Control Panel is settings_item,
+      * wired with the other themes' items in setupStartMenu.
+      */
+-    private fun setupWin7StartMenuLinks() {
+-        fun link(id: Int, action: () -> Unit) {
+-            findViewById<View>(id)?.setOnClickListener {
+-                playClickSound()
+-                hideStartMenu()
+-                action()
+-            }
+-        }
+-        link(R.id.win7_computer_item) {
+-            openMyComputerWindow(myComputer?.getDesktopIcon()?.id ?: WIN7_START_MENU_COMPUTER_ID)
+-        }
+-        link(R.id.win7_music_item) { launchSystemApp("system.wmp") }
+-        link(R.id.win7_default_programs_item) { openDefaultAppChooser(null) }
+-        link(R.id.win7_help_item) { showWelcomeToWindows() }
+-        link(R.id.win7_devices_item) {
+-            try {
+-                startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))
+-            } catch (e: Exception) {
+-                Log.w("MainActivity", "No Bluetooth settings screen to open", e)
+-            }
+-        }
+-
+-        // Games: the games that shipped in Windows 7's Games folder, as a menu.
+-        findViewById<View>(R.id.win7_games_item)?.setOnClickListener { view ->
+-            playClickSound()
+-            val location = IntArray(2)
+-            view.getLocationOnScreen(location)
+-            showWin7Menu(
+-                listOf(
+-                    ContextMenuItem("Solitaire", action = { hideStartMenu(); launchSystemApp("system.solitare") }),
+-                    ContextMenuItem("Minesweeper", action = { hideStartMenu(); launchSystemApp("system.minesweeper") }),
+-                    ContextMenuItem("FreeCell", action = { hideStartMenu(); launchSystemApp("system.freecell") }),
+-                    ContextMenuItem("Hearts", action = { hideStartMenu(); launchSystemApp("system.hearts") }),
+-                    ContextMenuItem("Pinball", action = { hideStartMenu(); launchSystemApp("system.pinball") }),
+-                    ContextMenuItem("Desktop Destroyer", action = { hideStartMenu(); launchSystemApp("system.destroyer") })
+-                ),
+-                location[0] + view.width.toFloat(), location[1].toFloat()
+-            )
+-        }
+-
+-        // The arrow beside Shut down opens its menu.
+-        findViewById<View>(R.id.win7_shutdown_options)?.setOnClickListener { view ->
+-            playClickSound()
+-            val location = IntArray(2)
+-            view.getLocationOnScreen(location)
+-            showWin7Menu(
+-                listOf(
+-                    ContextMenuItem("Log off", action = { handleShutdown(isLogoff = true) }),
+-                    ContextMenuItem("Shut down", action = { handleShutdown() })
+-                ),
+-                location[0].toFloat(), location[1].toFloat()
+-            )
+-        }
+-    }
+     
+     
+     /**
+@@ -2440,156 +2349,6 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+      * caption, the File / Options / Window / Help menu bar, and the minimized program groups,
+      * each of which opens to the programs it held in 3.1 that the launcher has a counterpart for.
+      */
+-    private fun setupWin31ProgramManager() {
+-        // Drawn by the common controls, which know 3.1's white menus and System font
+-        val ui = WinUi(this, AppTheme.Windows31)
+-        val tracker = WinMenuTracker(ui).also { win31MenuTracker = it }
+-        fun menuBelow(anchor: View, items: List<ContextMenuItem>, above: Boolean = false) {
+-            playClickSound()
+-            startMenuFolderMenu?.dismiss()
+-            startMenuFolderMenu = WinMenuPopup(ui).also { menu ->
+-                menu.onPicked = { menu.dismiss() }
+-                menu.show(anchor, items, above = above, onDismiss = {
+-                    if (startMenuFolderMenu === menu) startMenuFolderMenu = null
+-                })
+-            }
+-        }
+-        // The groups sit at the bottom of the Program Manager, so their menus open upward
+-        fun groupMenu(anchor: View, items: List<ContextMenuItem>) = menuBelow(anchor, items, above = true)
+-        fun barMenu(word: TextView, items: List<ContextMenuItem>) {
+-            playClickSound()
+-            tracker.toggle(word, items)
+-        }
+-        fun icon(res: Int) = AppCompatResources.getDrawable(this, res)
+-        fun program(title: String, iconRes: Int, action: () -> Unit) =
+-            ContextMenuItem(title, icon = icon(iconRes), action = { hideStartMenu(); action() })
+-
+-        val groups = linkedMapOf(
+-            "Main" to listOf(
+-                program("File Manager", R.drawable.win31_file_manager) {
+-                    openMyComputerWindow(myComputer?.getDesktopIcon()?.id ?: WIN7_START_MENU_COMPUTER_ID)
+-                },
+-                program("Control Panel", R.drawable.win31_control_panel) { openPhoneSettings() },
+-                program("Windows Setup", R.drawable.win31_setup) { checkForUpdates(true) },
+-                program("About Windows", R.drawable.win31_write) { showWelcomeToWindows() },
+-                program("MS-DOS Prompt", R.drawable.win31_msdos) { launchSystemApp("system.command_prompt") },
+-            ),
+-            "Accessories" to listOf(
+-                program("Paintbrush", R.drawable.win31_paintbrush) { launchSystemApp("system.paint") },
+-                program("Notepad", R.drawable.win31_notepad) { launchSystemApp("system.notepad") },
+-                program("Clock", R.drawable.win31_clock) { launchSystemApp("system.clock") },
+-                program("Media Player", R.drawable.win31_media_player) { launchSystemApp("system.wmp") },
+-            ),
+-            "Games" to listOf(
+-                program("Solitaire", R.drawable.win31_solitaire) { launchSystemApp("system.solitare") },
+-                program("Minesweeper", R.drawable.win31_minesweeper) { launchSystemApp("system.minesweeper") },
+-                program("Hearts", R.drawable.win31_hearts) { launchSystemApp("system.hearts") },
+-            ),
+-            // Empty out of the box, as it was in 3.1
+-            "StartUp" to listOf(ContextMenuItem("(Empty)", isEnabled = false)),
+-        )
+-        val groupViews = mapOf(
+-            "Main" to R.id.win31_group_main,
+-            "Accessories" to R.id.win31_group_accessories,
+-            "Games" to R.id.win31_group_games,
+-            "StartUp" to R.id.win31_group_startup,
+-        )
+-        for ((name, id) in groupViews) {
+-            val view = findViewById<View>(id) ?: continue
+-            view.setOnClickListener { groupMenu(view, groups.getValue(name)) }
+-        }
+-
+-        // The Control menu: Close puts the Program Manager away, as does a double tap on the box
+-        val sysMenu = findViewById<View>(R.id.win31_pm_sysmenu)
+-        if (sysMenu != null) {
+-            val controlMenu = listOf(
+-                ContextMenuItem("&Restore", isEnabled = false),
+-                ContextMenuItem("&Move", isEnabled = false),
+-                ContextMenuItem("&Size", isEnabled = false),
+-                ContextMenuItem("Mi&nimize", action = { hideStartMenu() }),
+-                ContextMenuItem("Ma&ximize", isEnabled = false),
+-                ContextMenuItem.separator(),
+-                ContextMenuItem("&Close", shortcut = "Alt+F4", action = { hideStartMenu() }),
+-                ContextMenuItem.separator(),
+-                ContextMenuItem("S&witch To...", shortcut = "Ctrl+Esc", isEnabled = false),
+-            )
+-            val detector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+-                override fun onDown(e: MotionEvent): Boolean = true
+-                override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+-                    menuBelow(sysMenu, controlMenu)
+-                    return true
+-                }
+-                override fun onDoubleTap(e: MotionEvent): Boolean {
+-                    hideStartMenu()
+-                    return true
+-                }
+-            })
+-            sysMenu.setOnTouchListener { _, event -> detector.onTouchEvent(event) }
+-        }
+-        findViewById<View>(R.id.win31_pm_minimize)?.setOnClickListener {
+-            playClickSound()
+-            hideStartMenu()
+-        }
+-
+-        findViewById<TextView>(R.id.win31_pm_menu_file)?.let { file ->
+-            file.setOnClickListener {
+-                barMenu(file, listOf(
+-                    ContextMenuItem("&New...", isEnabled = false),
+-                    ContextMenuItem("&Open", shortcut = "Enter", isEnabled = false),
+-                    ContextMenuItem("&Move...", shortcut = "F7", isEnabled = false),
+-                    ContextMenuItem("&Copy...", shortcut = "F8", isEnabled = false),
+-                    ContextMenuItem("&Delete", shortcut = "Del", isEnabled = false),
+-                    ContextMenuItem("Proper&ties...", shortcut = "Alt+Enter", isEnabled = false),
+-                    ContextMenuItem.separator(),
+-                    ContextMenuItem("&Run...", action = { focusWin31CommandLine() }),
+-                    ContextMenuItem.separator(),
+-                    ContextMenuItem("E&xit Windows...", action = { handleShutdown() }),
+-                ))
+-            }
+-        }
+-        findViewById<TextView>(R.id.win31_pm_menu_options)?.let { options ->
+-            options.setOnClickListener {
+-                barMenu(options, listOf(
+-                    ContextMenuItem("&Auto Arrange", hasCheckbox = true, isChecked = true, isEnabled = false),
+-                    ContextMenuItem("&Minimize on Use", hasCheckbox = true, isChecked = true, isEnabled = false),
+-                    ContextMenuItem("&Save Settings on Exit", hasCheckbox = true, isChecked = true, isEnabled = false),
+-                    ContextMenuItem.separator(),
+-                    ContextMenuItem("&Refresh", shortcut = "F5", action = { refreshAppListManually() }),
+-                    ContextMenuItem("Show &Hidden Programs", action = { showStartMenuWithHiddenApps() }),
+-                ))
+-            }
+-        }
+-        findViewById<TextView>(R.id.win31_pm_menu_window)?.let { window ->
+-            window.setOnClickListener {
+-                val numbered = groups.keys.mapIndexed { i, name ->
+-                    ContextMenuItem("&${i + 1} $name", action = {
+-                        findViewById<View>(groupViews.getValue(name))?.let { groupMenu(it, groups.getValue(name)) }
+-                    })
+-                }
+-                barMenu(window, listOf(
+-                    ContextMenuItem("&Cascade", shortcut = "Shift+F5", isEnabled = false),
+-                    ContextMenuItem("&Tile", shortcut = "Shift+F4", isEnabled = false),
+-                    ContextMenuItem("&Arrange Icons", isEnabled = false),
+-                    ContextMenuItem.separator(),
+-                ) + numbered + ContextMenuItem(
+-                    "&${numbered.size + 1} Applications", hasCheckbox = true, isChecked = true, action = {},
+-                ))
+-            }
+-        }
+-        findViewById<TextView>(R.id.win31_pm_menu_help)?.let { help ->
+-            help.setOnClickListener {
+-                barMenu(help, listOf(
+-                    ContextMenuItem("&Contents", isEnabled = false),
+-                    ContextMenuItem("&Search for Help on...", isEnabled = false),
+-                    ContextMenuItem("&How to Use Help", isEnabled = false),
+-                    ContextMenuItem.separator(),
+-                    ContextMenuItem("&Windows Tutorial", action = { hideStartMenu(); showWelcomeToWindows() }),
+-                    ContextMenuItem.separator(),
+-                    ContextMenuItem("&About Program Manager...", action = { hideStartMenu(); showWelcomeToWindows() }),
+-                ))
+-            }
+-        }
+-    }
+ 
+     /** File > Run...: the Program Manager's command line takes the keyboard. */
+     private fun focusWin31CommandLine() {
+@@ -4254,11 +4013,6 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+                 applyPlus95MenuColor(startMenu, menuColor)
+             }
+ 
+-            // For Windows Classic theme, keep app list invisible when opened via Start button
+-            val appList98 = findViewById<RelativeLayout>(R.id.start_menu_app_list_98)
+-            appList98?.visibility = View.INVISIBLE
+-            isProgramsMenuExpanded = false
+-            commandsAdapter?.setProgramsExpanded(false)
+ 
+             // XP and the Aero themes: reset to show the command list instead of the app list
+             if (!themeManager.isClassicTheme()) {
+@@ -4303,11 +4057,6 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+                 hideContextMenu()
+             }
+ 
+-            // Reset app list visibility to invisible for Windows Classic theme and Programs menu state
+-            val appList98 = findViewById<RelativeLayout>(R.id.start_menu_app_list_98)
+-            appList98?.visibility = View.INVISIBLE
+-            isProgramsMenuExpanded = false
+-            commandsAdapter?.setProgramsExpanded(false)
+ 
+             // Close keyboard and clear search box
+             if (::searchBox.isInitialized) {
+@@ -4372,20 +4121,12 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+      * "Programs" entry puts it in, minus the click.
+      */
+     private fun showAppList() {
+-        if (themeManager.isClassicTheme()) {
+-            val appList98 = findViewById<RelativeLayout>(R.id.start_menu_app_list_98)
+-            appList98?.visibility = View.VISIBLE
+-            isProgramsMenuExpanded = true
+-            commandsAdapter?.setProgramsExpanded(true)
+-            scrollAppListToTop()
+-        } else {
+-            isStartMenuShowingApps = true
+-            findViewById<LinearLayout>(R.id.app_list_wrapper)?.visibility = View.VISIBLE
+-            scrollAppListToTop()
+-            findViewById<LinearLayout>(R.id.command_list_wrapper)?.visibility = View.GONE
+-            findViewById<TextView>(R.id.all_programs_text)?.text = "Back to Pinned"
+-            findViewById<ImageView>(R.id.all_programs_arrow)?.rotation = 180f
+-        }
++        isStartMenuShowingApps = true
++        findViewById<LinearLayout>(R.id.app_list_wrapper)?.visibility = View.VISIBLE
++        scrollAppListToTop()
++        findViewById<LinearLayout>(R.id.command_list_wrapper)?.visibility = View.GONE
++        findViewById<TextView>(R.id.all_programs_text)?.text = "Back to Pinned"
++        findViewById<ImageView>(R.id.all_programs_arrow)?.rotation = 180f
+     }
+ 
+     fun showStartMenuWithSearch() {
+@@ -4408,19 +4149,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+         }
+     }
+ 
+-    private fun toggleProgramsMenu() {
+-        val appList98 = findViewById<RelativeLayout>(R.id.start_menu_app_list_98)
+-
+-        if (appList98 != null) {
+-            isProgramsMenuExpanded = !isProgramsMenuExpanded
+-            appList98.visibility = if (isProgramsMenuExpanded) View.VISIBLE else View.INVISIBLE
+-            if (isProgramsMenuExpanded) scrollAppListToTop()
+-
+-            // Update the adapter with the new expanded state
+-            commandsAdapter?.setProgramsExpanded(isProgramsMenuExpanded)
+-            playClickSound()
+-        }
+-    }
++    private fun toggleProgramsMenu() {}
+ 
+     private fun setupBackPressHandling() {
+         // Modern back press handling for Android 13+ (API 33+)
+@@ -6528,12 +6257,6 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+ 
+         windowsDialog.setWindowSizePercentage(90f, 30f)
+         windowsDialog.setMaximizable(true)
+-        if (currentTheme.isClassic) {
+-            val folderNameLarge = contentView.findViewById<TextView>(R.id.folder_name_large)
+-            val folderIconLarge = contentView.findViewById<ImageView>(R.id.folder_icon_large)
+-            folderNameLarge.text = folderNameDisplay
+-            folderIconLarge.setImageDrawable(desktopIcon.icon)
+-        }
+ 
+ 
+         // Get references to the folder name and icon views
+@@ -6821,7 +6544,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+                 }
+ 
+                 // Pins in the Start menu, and anything the user had hidden from the app list.
+-                for (key in listOf(KEY_PINNED_APPS, KEY_HIDDEN_APPS, Win7TaskbarPins.KEY)) {
++                for (key in listOf(KEY_PINNED_APPS, KEY_HIDDEN_APPS)) {
+                     purgeListedPackages(prefs, key, ",", retiring) { it }
+                 }
+ 
+@@ -8602,15 +8325,6 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+                 applyTheme(pendingTheme!!)
+             }
+ 
+-            // Apply pending flavour changes
+-            if (pendingFlavour != null && pendingFlavour != currentFlavourValue) {
+-                prefs.edit { putString(KEY_START_BANNER_98, pendingFlavour) }
+-                val startMenuContent = findViewById<View>(R.id.start_menu_content)
+-                val bannerFrame = startMenuContent?.findViewById<android.widget.FrameLayout>(R.id.start_banner_frame)
+-                bannerFrame?.let { frame ->
+-                    loadCurrentStartBanner(frame)
+-                }
+-            }
+ 
+             // Apply pending taskbar height offset
+             if (pendingTaskbarOffset != null) {
+@@ -8682,16 +8396,6 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+                 pendingTheme = null // Clear after applying
+             }
+ 
+-            // Apply pending flavour changes
+-            if (pendingFlavour != null && pendingFlavour != currentFlavourValue) {
+-                prefs.edit { putString(KEY_START_BANNER_98, pendingFlavour) }
+-                val startMenuContent = findViewById<View>(R.id.start_menu_content)
+-                val bannerFrame = startMenuContent?.findViewById<android.widget.FrameLayout>(R.id.start_banner_frame)
+-                bannerFrame?.let { frame ->
+-                    loadCurrentStartBanner(frame)
+-                }
+-                pendingFlavour = null // Clear after applying
+-            }
+ 
+             // Apply pending taskbar height offset
+             if (pendingTaskbarOffset != null) {
+@@ -10384,12 +10088,6 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+     }.getOrDefault(false)
+ 
+     /** The About box is licensed to the phone it runs on. */
+-    private fun fillWin31AboutBox(contentView: View) {
+-        val manufacturer = Build.MANUFACTURER.replaceFirstChar { it.uppercase() }
+-        contentView.findViewById<TextView>(R.id.licensed_device)?.text =
+-            if (Build.MODEL.startsWith(manufacturer, ignoreCase = true)) Build.MODEL else "$manufacturer ${Build.MODEL}"
+-        contentView.findViewById<TextView>(R.id.licensed_android)?.text = "Android ${Build.VERSION.RELEASE}"
+-    }
+ 
+     private fun showWelcomeToWindows(showChangeLog: Boolean = false) {
+         // Get theme preferences
+@@ -10515,11 +10213,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+         // Set welcome message with automatic link detection
+         val versionTextView = contentView.findViewById<TextView>(R.id.version)
+ 
+-        // Set version text (using the versionName we already retrieved)
+-        versionTextView?.text = if (theme is AppTheme.Windows31) "Version $versionName" else "Version: $versionName"
+-        if (theme is AppTheme.Windows31) fillWin31AboutBox(contentView)
+-        // Vista's header is dark; Windows 7's Getting Started banner is pale
+-        if (theme is AppTheme.Windows7) versionTextView?.setTextColor(Color.parseColor("#1E395B"))
++        versionTextView?.text = "Version: $versionName"
+ 
+         // Set welcome text and auto-linkify URLs and email addresses
+         welcomeTextView.text = welcomeMessage
+@@ -10764,15 +10458,24 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+ 
+     private fun applyCustomWallpaperFromAssets(filePath: String) {
+         try {
+-            val inputStream = assets.open(filePath)
+-            val drawable = Drawable.createFromStream(inputStream, filePath)
+-            inputStream.close()
+-
++            val dm = resources.displayMetrics
++            val maxDim = maxOf(dm.widthPixels, dm.heightPixels).coerceAtLeast(1080)
++            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
++            assets.open(filePath).use { BitmapFactory.decodeStream(it, null, bounds) }
++            val opts = BitmapFactory.Options().apply {
++                inSampleSize = calculateInSampleSize(bounds, maxDim, maxDim)
++                inPreferredConfig = if (filePath.endsWith(".jpg", true) || filePath.endsWith(".jpeg", true)) {
++                    Bitmap.Config.RGB_565
++                } else {
++                    Bitmap.Config.ARGB_8888
++                }
++            }
++            val bitmap = assets.open(filePath).use { BitmapFactory.decodeStream(it, null, opts) }
++            val drawable = bitmap?.toDrawable(resources)
+             if (drawable != null) {
+                 applyWallpaperDrawable(drawable)
+-                Log.d("MainActivity", "Applied custom wallpaper: $filePath")
+             } else {
+-                throw Exception("Failed to create drawable from asset")
++                throw Exception("Failed to decode wallpaper from asset")
+             }
+         } catch (e: Exception) {
+             Log.e("MainActivity", "Failed to apply custom wallpaper: $filePath", e)
+@@ -11357,8 +11060,6 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+         dateContainer.setOnClickListener { openCalendarApp() }
+ 
+         clockTime.setOnClickListener { openDefaultClockApp() }
+-        // On 3.1 the clock is a minimized icon, so tapping its picture should open the clock too
+-        findViewById<View>(R.id.win31_clock_icon)?.setOnClickListener { openDefaultClockApp() }
+ 
+         // Long press to toggle clock format (24-hour <-> 12-hour)
+         clockTime.setOnLongClickListener {
+@@ -11414,11 +11115,6 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+ 
+         val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+ 
+-        // Plus! 95 theme overrides the Classic startup sound
+-        val plus95 = themeManager.getActivePlus95()
+-        if (plus95 != null && plus95.startupAsset != null) {
+-            if (playPlus95StartupSound(plus95.slug, plus95.startupAsset)) return
+-        }
+ 
+         playSound(R.raw.startup)
+     }
+@@ -11431,30 +11127,6 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+      */
+     private var plus95StartupPlayer: android.media.MediaPlayer? = null
+ 
+-    private fun playPlus95StartupSound(slug: String, startupAsset: String): Boolean {
+-        if (isSoundMuted()) return true
+-        return try {
+-            // Stop any startup jingle still playing from a previous apply
+-            plus95StartupPlayer?.release()
+-            plus95StartupPlayer = null
+-            val afd = assets.openFd(themeManager.plus95Path(slug, startupAsset))
+-            val mp = android.media.MediaPlayer()
+-            mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+-            afd.close()
+-            mp.setOnCompletionListener {
+-                it.release()
+-                if (plus95StartupPlayer === it) plus95StartupPlayer = null
+-            }
+-            mp.prepare()
+-            mp.start()
+-            // Keep a strong reference for the whole clip so the GC can't finalize it early.
+-            plus95StartupPlayer = mp
+-            true
+-        } catch (e: Exception) {
+-            Log.e("MainActivity", "Plus! startup sound failed for $slug/$startupAsset", e)
+-            false
+-        }
+-    }
+     
+     private fun handleShutdown(isLogoff: Boolean = false) {
+         // Close start menu if it's open
+@@ -11505,10 +11177,6 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+         playSound(R.raw.shutdown)
+     }
+ 
+-    private fun showSafeToTurnOffScreen() {
+-        val safeToTurnOffSplash = findViewById<ImageView>(R.id.safe_to_turn_off_splash)
+-        safeToTurnOffSplash?.visibility = View.VISIBLE
+-    }
+ 
+     private fun lockScreen() {
+         // Check Android version compatibility
+@@ -11733,44 +11401,11 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+     }
+ 
+     fun playClickSound() {
+-        val plus95 = themeManager.getActivePlus95()
+-        if (plus95 != null && plus95.soundAsset != null) {
+-            playPlus95ClickSound(plus95.slug, plus95.soundAsset)
+-            return
+-        }
+         playSound(R.raw.click)
+     }
+ 
+     // MediaPlayer pool for Plus! click sound (kept short, reused across taps)
+-    private var plus95ClickPlayer: android.media.MediaPlayer? = null
+-    private var plus95ClickPlayerKey: String? = null
+ 
+-    private fun playPlus95ClickSound(slug: String, soundAsset: String) {
+-        if (isSoundMuted()) return
+-        val key = "$slug/$soundAsset"
+-        try {
+-            if (plus95ClickPlayerKey != key) {
+-                plus95ClickPlayer?.release()
+-                val afd = assets.openFd(themeManager.plus95Path(slug, soundAsset))
+-                plus95ClickPlayer = android.media.MediaPlayer().apply {
+-                    setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+-                    prepare()
+-                }
+-                afd.close()
+-                plus95ClickPlayerKey = key
+-            }
+-            plus95ClickPlayer?.let {
+-                if (it.isPlaying) {
+-                    it.seekTo(0)
+-                } else {
+-                    it.start()
+-                }
+-            }
+-        } catch (e: Exception) {
+-            Log.e("MainActivity", "Plus! click sound failed for $key, falling back", e)
+-            playSound(R.raw.click)
+-        }
+-    }
+ 
+     fun playEmailSound() {
+         val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+@@ -14487,10 +14112,6 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+         // had left to run.
+         stopAutoSync()
+ 
+-        // Release Plus! 95 click sound MediaPlayer
+-        plus95ClickPlayer?.release()
+-        plus95ClickPlayer = null
+-        plus95ClickPlayerKey = null
+ 
+         // Stop update checker
+         stopUpdateChecker()
+@@ -14546,10 +14167,16 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+         cleanupChristmasLights()
+         cleanupTaskbarCars()
+ 
++        xpShutdownOverlay?.restoreDesktopLayerImmediate()
++        xpShutdownOverlay = null
++        cursorHandler.removeCallbacksAndMessages(null)
++        notificationHandler.removeCallbacksAndMessages(null)
++        lifecycleHandler.removeCallbacksAndMessages(null)
++        soundExecutor.shutdownNow()
++
+         // Clean up SoundPool
+         if (::soundPool.isInitialized) {
+             soundPool.release()
+-            Log.d("MainActivity", "SoundPool released")
+         }
+ 
+         // Clean up app install receiver listener - ours only, so a recreate that has
+@@ -15955,65 +15582,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+     }
+ 
+ 
+-    private fun applyWindows98Theme() {
+-        Log.d("MainActivity", "Applying Windows 98 theme")
+-
+-        // Swap to Windows 98 taskbar layout
+-        swapTaskbarLayout(R.layout.taskbar_xp)
+-
+-        // Set up system tray toggle after layout is loaded; it restores the saved visibility
+-        setupSystemTrayToggle()
+-
+-        // Reload start menu with Windows 98 layout
+-        setupStartMenu("Windows Classic")
+-
+-        // Reload custom icon mappings for Windows Classic theme and update all icons
+-        loadCustomIconMappings()
+-        updateAllCustomIcons()
+-
+-        // Update quick glance widget font to Microsoft Sans Serif
+-        if (::quickGlanceWidget.isInitialized) {
+-            quickGlanceWidget.setThemeFont(true)
+-            // Force refresh to ensure font change is applied
+-            quickGlanceWidget.refreshData()
+-        }
+ 
+-        // One hub for every registered theme-aware component: desktop-icon fonts + system icons
+-        // (recycle bin, my computer, non-custom folders), start-menu adapters, and the context menu.
+-        // Runs after updateAllCustomIcons() so custom folder icons are preserved.
+-        notifyThemeChanged(AppTheme.WindowsClassic)
+-
+-        // Set up start banner cycling for Windows 98 theme
+-        setupStartBannerCycling()
+-
+-        // Update dialog backgrounds for future dialogs - store theme preference
+-        // Dialogs will check this when they're created
+-    }
+-
+-    private fun applyWindows31Theme() {
+-        Log.d("MainActivity", "Applying Windows 3.1 theme")
+-
+-        // The row of minimized icons along the bottom of the desktop. It has no tray, so the
+-        // tray toggle is not set up.
+-        swapTaskbarLayout(R.layout.taskbar_xp)
+-        findViewById<View>(R.id.win31_progman_label)?.setOnClickListener {
+-            playClickSound()
+-            toggleStartMenu()
+-        }
+-
+-        // The Program Manager
+-        setupStartMenu(AppTheme.Windows31.toString())
+-
+-        loadCustomIconMappings()
+-        updateAllCustomIcons()
+-
+-        if (::quickGlanceWidget.isInitialized) {
+-            quickGlanceWidget.setThemeFont(true)
+-            quickGlanceWidget.refreshData()
+-        }
+-
+-        notifyThemeChanged(AppTheme.Windows31)
+-    }
+ 
+     private fun applyWindowsXPTheme() {
+         Log.d("MainActivity", "Applying Windows XP theme")
+@@ -16054,81 +15623,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+         // Dialogs will check this when they're created
+     }
+ 
+-    private fun applyWindowsVistaTheme() {
+-        Log.d("MainActivity", "Applying Windows Vista theme")
+ 
+-        // Swap to Windows Vista taskbar layout
+-        swapTaskbarLayout(R.layout.taskbar_xp)
+-
+-        // Apply blur effect to taskbar background (API 31+)
+-//        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+-//            val taskbarBackground = findViewById<View>(R.id.taskbar_background)
+-//            taskbarBackground?.setRenderEffect(
+-//                android.graphics.RenderEffect.createBlurEffect(
+-//                    25f, 25f, android.graphics.Shader.TileMode.CLAMP
+-//                )
+-//            )
+-//        }
+-
+-        // Set up system tray toggle after layout is loaded
+-        setupSystemTrayToggle()
+-
+-        // For Windows Vista, respect the last saved visibility preference
+-        val systemTrayToggleArea = findViewById<LinearLayout>(R.id.system_tray_toggle_area)
+-        val savedVisibility = isSystemTrayVisible()
+-        systemTrayToggleArea?.visibility = if (savedVisibility) View.VISIBLE else View.GONE
+-
+-        // Update toggle icon to reflect current state
+-        val systemTrayToggle = findViewById<ImageView>(R.id.system_tray_toggle)
+-        updateSystemTrayToggleIcon(systemTrayToggle, savedVisibility)
+-
+-        // Reload start menu with Windows Vista layout
+-        setupStartMenu("Windows Vista")
+-
+-        // Reload custom icon mappings for Windows Vista theme and update all icons
+-        loadCustomIconMappings()
+-        updateAllCustomIcons()
+-
+-        // Restore quick glance widget font to Tahoma
+-        if (::quickGlanceWidget.isInitialized) {
+-            quickGlanceWidget.setThemeFont(false)
+-            // Force refresh to ensure font change is applied
+-            quickGlanceWidget.refreshData()
+-        }
+-
+-        // One hub for every registered theme-aware component (see applyWindows98Theme).
+-        notifyThemeChanged(AppTheme.WindowsVista)
+-
+-        // Update dialog backgrounds for future dialogs - store theme preference
+-        // Dialogs will check this when they're created
+-    }
+-
+-    private fun applyWindows7Theme() {
+-        Log.d("MainActivity", "Applying Windows 7 theme")
+-
+-        swapTaskbarLayout(themeManager.getTaskbarLayoutRes(AppTheme.Windows7))
+-        setupSystemTrayToggle()
+-        setupWin7TrayOverflow()
+-        setupWin7ShowDesktop()
+-
+-        setupStartMenu(AppTheme.Windows7.toString())
+-
+-        loadCustomIconMappings()
+-        updateAllCustomIcons()
+-
+-        // Pins after the icon mappings, so a pinned program shows its custom icon
+-        win7TaskbarPins = Win7TaskbarPins(this).also { pins ->
+-            pins.seedDefaultsOnce()
+-            findViewById<LinearLayout>(R.id.taskbar_empty_space)?.let { pins.attach(it) }
+-        }
+-
+-        if (::quickGlanceWidget.isInitialized) {
+-            quickGlanceWidget.setThemeFont(false)
+-            quickGlanceWidget.refreshData()
+-        }
+-
+-        notifyThemeChanged(AppTheme.Windows7)
+-    }
+ 
+     /** Shows a menu the way the other menus here do, so a tap elsewhere closes it. */
+     private fun showWin7Menu(items: List<ContextMenuItem>, x: Float, y: Float) {
+@@ -16137,13 +15632,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+         isContextMenuVisible = true
+     }
+ 
+-    /** "Pin to Taskbar" for a program's menu, while the Windows 7 superbar is up. */
+-    private fun taskbarPinItemFor(program: String): TaskbarPinItem? {
+-        val pins = win7TaskbarPins ?: return null
+-        return TaskbarPinItem(pins.isPinned(program)) {
+-            if (pins.isPinned(program)) pins.unpin(program) else pins.pin(program)
+-        }
+-    }
++    private fun taskbarPinItemFor(program: String): TaskbarPinItem? = null
+ 
+     fun launchPinnedProgram(program: String) {
+         playClickSound()
+@@ -16164,7 +15653,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+             listOf(
+                 ContextMenuItem("Open", action = { launchPinnedProgram(program) }),
+                 ContextMenuItem("", isEnabled = false),
+-                ContextMenuItem("Unpin from Taskbar", action = { win7TaskbarPins?.unpin(program) })
++                ContextMenuItem("Unpin from Taskbar", action = {})
+             ),
+             x, y
+         )
+@@ -16178,38 +15667,6 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+      * a second tap brings the same ones back; pressing and holding peeks at the desktop,
+      * fading the windows out until the finger lifts.
+      */
+-    @SuppressLint("ClickableViewAccessibility")
+-    private fun setupWin7ShowDesktop() {
+-        val button = findViewById<View>(R.id.show_desktop) ?: return
+-        val handler = Handler(Looper.getMainLooper())
+-        var peeking = false
+-        val startPeek = Runnable {
+-            peeking = true
+-            button.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+-            floatingWindowManager.setPeek(true)
+-        }
+-        button.setOnTouchListener { view, event ->
+-            when (event.actionMasked) {
+-                MotionEvent.ACTION_DOWN -> {
+-                    peeking = false
+-                    view.isPressed = true
+-                    handler.postDelayed(startPeek, ViewConfiguration.getLongPressTimeout().toLong())
+-                }
+-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+-                    handler.removeCallbacks(startPeek)
+-                    view.isPressed = false
+-                    if (peeking) {
+-                        floatingWindowManager.setPeek(false)
+-                    } else if (event.actionMasked == MotionEvent.ACTION_UP) {
+-                        view.performClick()
+-                        toggleShowDesktop()
+-                    }
+-                }
+-            }
+-            true
+-        }
+-    }
+-
+     private fun toggleShowDesktop() {
+         if (isStartMenuVisible) hideStartMenu()
+         val open = floatingWindowManager.getAllActiveWindows()
+@@ -16292,25 +15749,6 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+         findViewById<ImageView>(R.id.system_tray_toggle)?.isSelected = false
+     }
+ 
+-    private fun setupStartBannerCycling() {
+-        try {
+-            // Only set up banner cycling if we're in Windows 98 theme
+-            val startMenuContent = findViewById<View>(R.id.start_menu_content)
+-            val bannerFrame = startMenuContent?.findViewById<android.widget.FrameLayout>(R.id.start_banner_frame)
+-
+-            bannerFrame?.let { frame ->
+-                // Load current banner from SharedPreferences and set it
+-                loadCurrentStartBanner(frame)
+-
+-                // Set up click listener for banner cycling
+-                frame.setOnClickListener {
+-                    cycleStartBanner(frame)
+-                }
+-            }
+-        } catch (e: Exception) {
+-            Log.w("MainActivity", "Failed to set up start banner cycling: ${e.message}")
+-        }
+-    }
+ 
+     private fun loadCurrentStartBanner(bannerFrame: android.widget.FrameLayout) {
+         val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+@@ -16590,14 +16028,7 @@ class MainActivity : AppCompatActivity(), AppChangeListener {
+         // First reload the start menu layout for the correct theme
+         setupStartMenu(selectedTheme)
+ 
+-        // Apply theme layouts directly (bypass tracking for initialization)
+-        when (theme) {
+-            AppTheme.WindowsClassic -> applyWindows98Theme()
+-            AppTheme.Windows31 -> applyWindows31Theme()
+-            AppTheme.WindowsXP -> applyWindowsXPTheme()
+-            AppTheme.WindowsVista -> applyWindowsVistaTheme()
+-            AppTheme.Windows7 -> applyWindows7Theme()
+-        }
++        applyWindowsXPTheme()
+ 
+         // Mark theme as applied to prevent future unnecessary applications
+         lastAppliedTheme = selectedTheme
